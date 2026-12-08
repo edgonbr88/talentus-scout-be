@@ -40,4 +40,20 @@ public class PaymentConfigResponse {
     private Boolean vexpayEnabled = true;
     @Builder.Default
     private Boolean vexpayConfigured = false;
+
+    public String getRecipientBank() {
+        return bankName;
+    }
+
+    public String getRecipientPhone() {
+        return phoneNumber;
+    }
+
+    public String getRecipientIdDocument() {
+        return idNumber;
+    }
+
+    public String getRecipientAccountHolder() {
+        return accountHolder;
+    }
 }
