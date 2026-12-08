@@ -7,6 +7,7 @@ import com.talentus.scout.domain.enums.ScoutVerificationStatus;
 import com.talentus.scout.domain.enums.UserRole;
 import com.talentus.scout.repository.*;
 import com.talentus.scout.security.JwtService;
+import com.talentus.scout.service.mail.EmailService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,15 +17,21 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.http.MediaType;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -63,6 +70,9 @@ class BulkImportControllerIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @MockitoSpyBean
+    private EmailService emailService;
 
     private MockMvc mockMvc;
 
@@ -138,6 +148,15 @@ class BulkImportControllerIntegrationTest {
 
     @Test
     void uploadSingleAthleteCsvShouldCommitAndCompleteAsynchronously() throws Exception {
+        AtomicBoolean inviteDispatchedWithoutError = new AtomicBoolean(false);
+        doAnswer(invocation -> {
+            boolean result = (boolean) invocation.callRealMethod();
+            inviteDispatchedWithoutError.set(result);
+            return result;
+        }).when(emailService).sendTutorBulkImportInvite(
+                eq(createdTutorEmail), anyString(), anyString(), anyString(), anyString(), anyString()
+        );
+
         String csv = String.join(",", com.talentus.scout.service.bulkimport.BulkImportParser.EXPECTED_HEADERS) + "\n"
                 + "Mateo,,Rojas,,V-99112233,2011-08-14,Masculino,mediocampista central,,derecho,Venezuela,168,58,Carlos Rojas,V-12345678," + createdTutorEmail + ",+584140001122\n";
 
@@ -188,6 +207,11 @@ class BulkImportControllerIntegrationTest {
                 .anyMatch(a -> "V-99112233".equals(a.getIdentityDocumentNumber())
                         && a.getCurrentClub() != null
                         && club.getId().equals(a.getCurrentClub().getId())));
+
+        verify(emailService).sendTutorBulkImportInvite(
+                eq(createdTutorEmail), eq("Carlos Rojas"), eq("Mateo Rojas"), eq(club.getName()), anyString(), anyString()
+        );
+        assertTrue(inviteDispatchedWithoutError.get(), "El correo de invitación de carga masiva debe despacharse sin excepciones");
     }
 
     @Test
@@ -258,6 +282,15 @@ class BulkImportControllerIntegrationTest {
 
     @Test
     void shouldRegisterIndividualAthleteSuccessfullyAndRejectDuplicateDocument() throws Exception {
+        AtomicBoolean inviteDispatchedWithoutError = new AtomicBoolean(false);
+        doAnswer(invocation -> {
+            boolean result = (boolean) invocation.callRealMethod();
+            inviteDispatchedWithoutError.set(result);
+            return result;
+        }).when(emailService).sendTutorBulkImportInvite(
+                eq(createdTutorEmail), anyString(), anyString(), anyString(), anyString(), anyString()
+        );
+
         long ts = System.currentTimeMillis();
         String docNumber = "V-" + (ts % 100000000);
         String payload = """
@@ -307,6 +340,11 @@ class BulkImportControllerIntegrationTest {
                         && a.getCurrentClub() != null
                         && club.getId().equals(a.getCurrentClub().getId())
                         && a.isPublic()));
+
+        verify(emailService).sendTutorBulkImportInvite(
+                eq(createdTutorEmail), eq("José Ramírez"), eq("Mateo José Ramírez Díaz"), eq(club.getName()), anyString(), anyString()
+        );
+        assertTrue(inviteDispatchedWithoutError.get(), "El correo de invitación de registro individual debe despacharse sin excepciones");
 
         // Cédula duplicada -> 409 Conflict
         mockMvc.perform(post("/api/v1/scout/bulk-import/individual")
