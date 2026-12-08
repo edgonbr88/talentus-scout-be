@@ -402,8 +402,6 @@ public class EmailService {
                   <div style='text-align: center; margin-bottom: 24px;'>
                     <img src='%s' alt='Talentus Scout' height='110' style='height: 110px; max-height: 120px; width: auto; max-width: 100%%; display: block; margin: 0 auto; border: 0;' />
                   </div>
-                    <img src='%s' alt='Talentus Scout' style='max-height: 48px; display: inline-block;' />
-                  </div>
                   <h2 style='color: #10B981; font-size: 20px; font-weight: 700; margin-top: 0; margin-bottom: 16px;'>¡Bienvenido a Talentus Scout!</h2>
                   <p style='color: #E2E8F0; font-size: 15px; line-height: 1.6; margin-bottom: 16px;'>Estimado(a) %s,</p>
                   <p style='color: #CBD5E1; font-size: 14px; line-height: 1.6; margin-bottom: 16px;'>

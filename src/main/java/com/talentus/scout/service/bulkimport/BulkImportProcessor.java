@@ -308,7 +308,7 @@ public class BulkImportProcessor {
         String activationLink = emailService.getBaseUrl() + "/auth/activar-tutor?token=" + rawToken;
         String rejectLink = emailService.getBaseUrl() + "/auth/rechazar-tutor?token=" + rawToken;
         try {
-            emailService.sendTutorBulkImportInvite(
+            boolean sent = emailService.sendTutorBulkImportInvite(
                     email,
                     tutorFullName,
                     athleteNames,
@@ -316,8 +316,12 @@ public class BulkImportProcessor {
                     activationLink,
                     rejectLink
             );
+            if (!sent) {
+                log.error("El proveedor de correo no pudo despachar la invitación de activación al tutor {} (atleta(s): {})",
+                        email, athleteNames);
+            }
         } catch (Exception ex) {
-            log.error("Error al enviar email de activación a tutor {}: {}", email, ex.getMessage());
+            log.error("Error al enviar email de activación a tutor {}: {}", email, ex.getMessage(), ex);
         }
     }
 

@@ -326,4 +326,114 @@ class EmailServiceTest {
         ReflectionTestUtils.setField(emailService, "frontendBaseUrl", null);
         assertThat(emailService.getBaseUrl()).isEqualTo("https://talentusscout.com");
     }
+
+    @Test
+    @DisplayName("sendTutorBulkImportInvite debe retornar true en modo mock sin lanzar MissingFormatArgumentException")
+    void testSendTutorBulkImportInviteMock() {
+        boolean sent = emailService.sendTutorBulkImportInvite(
+                "edelwis.pua@example.com",
+                "Edelwis Púa",
+                "Atleta Prueba",
+                "Academia Cracks",
+                "https://talentusscout.com/auth/activar-tutor?token=tok-123",
+                "https://talentusscout.com/auth/rechazar-tutor?token=tok-123"
+        );
+        assertThat(sent).isTrue();
+        verifyNoInteractions(resend);
+    }
+
+    @Test
+    @DisplayName("sendTutorBulkImportInvite debe renderizar HTML balanceado con logo único y despachar vía Resend")
+    void testSendTutorBulkImportInviteRealSuccess() throws Exception {
+        ReflectionTestUtils.setField(emailService, "mailEnabled", true);
+        ReflectionTestUtils.setField(emailService, "apiKey", "re_test_key_12345");
+
+        CreateEmailResponse mockResponse = mock(CreateEmailResponse.class);
+        when(mockResponse.getId()).thenReturn("resend_tutor_invite_123");
+        when(resend.emails()).thenReturn(emails);
+        ArgumentCaptor<CreateEmailOptions> captor = ArgumentCaptor.forClass(CreateEmailOptions.class);
+        when(emails.send(captor.capture())).thenReturn(mockResponse);
+
+        String activationLink = "https://talentusscout.com/auth/activar-tutor?token=uuid-token-abc";
+        String rejectLink = "https://talentusscout.com/auth/rechazar-tutor?token=uuid-token-abc";
+
+        boolean sent = emailService.sendTutorBulkImportInvite(
+                "edelwis.pua@example.com",
+                "Edelwis Púa",
+                "Mateo Púa",
+                "Academia Cracks",
+                activationLink,
+                rejectLink
+        );
+
+        assertThat(sent).isTrue();
+        verify(resend, times(1)).emails();
+        verify(emails, times(1)).send(any(CreateEmailOptions.class));
+
+        CreateEmailOptions sentOptions = captor.getValue();
+        assertThat(sentOptions.getSubject()).isEqualTo("Registro de Atleta por Academia Cracks — Talentus Scout");
+        assertThat(sentOptions.getTo()).containsExactly("edelwis.pua@example.com");
+
+        String html = sentOptions.getHtml();
+        assertThat(html).contains("https://talentusscout.com/assets/branding/ts-imagotipo-dark-email.png");
+        assertThat(html).containsOnlyOnce("<img ");
+        assertThat(html).doesNotContain("max-height: 48px");
+        assertThat(html).contains("Estimado(a) Edelwis Púa,");
+        assertThat(html).contains("<strong>Academia Cracks</strong>");
+        assertThat(html).contains("<strong>Mateo Púa</strong>");
+        assertThat(html).contains("href='" + activationLink + "'");
+        assertThat(html).contains("(edelwis.pua@example.com)");
+        assertThat(html).contains("href='" + rejectLink + "'");
+
+        int openDivs = html.split("<div", -1).length - 1;
+        int closeDivs = html.split("</div>", -1).length - 1;
+        assertThat(openDivs).isEqualTo(closeDivs);
+    }
+
+    @Test
+    @DisplayName("sendPasswordResetEmail debe formatear plantilla y despachar vía Resend")
+    void testSendPasswordResetEmailRealSuccess() throws Exception {
+        ReflectionTestUtils.setField(emailService, "mailEnabled", true);
+        ReflectionTestUtils.setField(emailService, "apiKey", "re_test_key_12345");
+
+        CreateEmailResponse mockResponse = mock(CreateEmailResponse.class);
+        when(mockResponse.getId()).thenReturn("resend_reset_123");
+        when(resend.emails()).thenReturn(emails);
+        ArgumentCaptor<CreateEmailOptions> captor = ArgumentCaptor.forClass(CreateEmailOptions.class);
+        when(emails.send(captor.capture())).thenReturn(mockResponse);
+
+        String resetLink = "https://talentusscout.com/auth/reset-password?token=reset-xyz";
+        boolean sent = emailService.sendPasswordResetEmail("tutor@example.com", "Edelwis Púa", resetLink);
+
+        assertThat(sent).isTrue();
+        String html = captor.getValue().getHtml();
+        assertThat(html).contains("Hola Edelwis Púa,");
+        assertThat(html).contains("href='" + resetLink + "'");
+        assertThat(html).containsOnlyOnce("<img ");
+    }
+
+    @Test
+    @DisplayName("sendPaymentReversedNotification debe formatear plantilla y despachar vía Resend")
+    void testSendPaymentReversedNotificationRealSuccess() throws Exception {
+        ReflectionTestUtils.setField(emailService, "mailEnabled", true);
+        ReflectionTestUtils.setField(emailService, "apiKey", "re_test_key_12345");
+
+        CreateEmailResponse mockResponse = mock(CreateEmailResponse.class);
+        when(mockResponse.getId()).thenReturn("resend_rev_123");
+        when(resend.emails()).thenReturn(emails);
+        ArgumentCaptor<CreateEmailOptions> captor = ArgumentCaptor.forClass(CreateEmailOptions.class);
+        when(emails.send(captor.capture())).thenReturn(mockResponse);
+
+        boolean sent = emailService.sendPaymentReversedNotification(
+                "tutor@example.com", "Carlos Pérez", "Juan Pérez", "Plan Pro Mensual", "chargeback", "REF-999"
+        );
+
+        assertThat(sent).isTrue();
+        String html = captor.getValue().getHtml();
+        assertThat(html).contains("Hola Carlos Pérez,");
+        assertThat(html).contains("REF-999");
+        assertThat(html).contains("Plan Pro Mensual");
+        assertThat(html).contains("Juan Pérez");
+        assertThat(html).containsOnlyOnce("<img ");
+    }
 }
