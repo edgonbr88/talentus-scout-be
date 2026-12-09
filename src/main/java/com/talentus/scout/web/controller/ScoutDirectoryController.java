@@ -53,6 +53,7 @@ public class ScoutDirectoryController {
             @RequestParam(required = false) BigDecimal maxHeightCm,
             @RequestParam(required = false) BigDecimal minWeightKg,
             @RequestParam(required = false) BigDecimal maxWeightKg,
+            @RequestParam(required = false) Boolean hasActiveSubscription,
             @PageableDefault(page = 0, size = 12, sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable,
             Authentication authentication
     ) {
@@ -71,6 +72,7 @@ public class ScoutDirectoryController {
                 .maxHeightCm(maxHeightCm)
                 .minWeightKg(minWeightKg)
                 .maxWeightKg(maxWeightKg)
+                .hasActiveSubscription(hasActiveSubscription)
                 .build();
 
         Page<ScoutDirectoryAthleteItem> result = scoutDirectoryService.searchDirectory(criteria, pageable, authentication);

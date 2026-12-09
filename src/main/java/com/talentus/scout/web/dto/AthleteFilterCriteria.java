@@ -29,4 +29,5 @@ public class AthleteFilterCriteria {
     private BigDecimal maxHeightCm;
     private BigDecimal minWeightKg;
     private BigDecimal maxWeightKg;
+    private Boolean hasActiveSubscription;
 }

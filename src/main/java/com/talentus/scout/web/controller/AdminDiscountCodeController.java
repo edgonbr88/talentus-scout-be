@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -31,6 +32,11 @@ public class AdminDiscountCodeController {
             @PageableDefault(size = 20) Pageable pageable
     ) {
         return ResponseEntity.ok(adminDiscountCodeService.getAllCodes(pageable));
+    }
+
+    @GetMapping("/available")
+    public ResponseEntity<List<DiscountCodeAdminDto>> getAvailableCodes() {
+        return ResponseEntity.ok(adminDiscountCodeService.getAvailableCodes());
     }
 
     @GetMapping("/{id}")

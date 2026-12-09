@@ -45,4 +45,11 @@ public class ScoutDirectoryAthleteItem {
     private boolean medicalCertifiedMetrics;
     private String residenceCountry;
     private Instant updatedAt;
+    // Metadatos exclusivos para ADMIN (TS-90)
+    private Boolean hasActiveSubscription;
+    private String legalVerificationStatus;
+    private Boolean isPublic;
+    private String recipientEmail;
+    private Instant lastPaymentInvitationSentAt;
+    private String lastPaymentInvitationCode;
 }

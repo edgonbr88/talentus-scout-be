@@ -387,6 +387,19 @@ public class AthleteService {
         int age = AthleteFieldNormalizer.calculateSafeAge(athlete.getBirthDate());
         PublicSocialLinksDto socialLinksDto = buildPublicSocialLinksIfAuthorized(athlete, authentication);
 
+        Boolean hasActiveSub = null;
+        String recipientEmail = null;
+        boolean isAdminViewer = authentication != null && authentication.isAuthenticated()
+                && authentication.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (isAdminViewer) {
+            Instant now = Instant.now();
+            hasActiveSub = athleteSubscriptionRepository
+                    .findFirstByAthleteIdAndStatusOrderByEndDateDesc(athlete.getId(), com.talentus.scout.domain.enums.SubscriptionStatus.ACTIVE)
+                    .filter(sub -> sub.getEndDate() != null && sub.getEndDate().isAfter(now))
+                    .isPresent();
+            recipientEmail = athlete.getTutor() != null ? athlete.getTutor().getEmail() : null;
+        }
+
         return PublicAthleteResponse.builder()
                 .id(athlete.getId())
                 .slug(athlete.getSlug())
@@ -408,6 +421,8 @@ public class AthleteService {
                 .badges(badgeDtos)
                 .videos(videoDtos)
                 .socialLinks(socialLinksDto)
+                .hasActiveSubscription(hasActiveSub)
+                .recipientEmail(recipientEmail)
                 .build();
     }
 

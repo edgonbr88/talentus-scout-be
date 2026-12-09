@@ -49,6 +49,11 @@ public interface AthleteRepository extends JpaRepository<Athlete, UUID>, JpaSpec
             "ORDER BY 1 DESC", nativeQuery = true)
     List<Integer> findDistinctBirthYearsForDirectoryWithClub(@org.springframework.data.repository.query.Param("clubId") UUID clubId);
 
+    @Query(value = "SELECT DISTINCT CAST(EXTRACT(YEAR FROM a.birth_date) AS INTEGER) FROM athletes a " +
+            "WHERE a.deleted_at IS NULL AND a.birth_date IS NOT NULL " +
+            "ORDER BY 1 DESC", nativeQuery = true)
+    List<Integer> findDistinctBirthYearsNotDeleted();
+
     long countByCurrentClubId(UUID clubId);
 
     @org.springframework.data.jpa.repository.Modifying

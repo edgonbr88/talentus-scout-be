@@ -34,6 +34,15 @@ public final class AthleteSpecifications {
         return (root, query, cb) -> cb.isNull(root.get("deletedAt"));
     }
 
+    public static Specification<Athlete> withActiveSubscription(Boolean hasActive) {
+        if (hasActive == null) {
+            return null;
+        }
+        return Boolean.TRUE.equals(hasActive)
+                ? hasActiveSubscription()
+                : Specification.not(hasActiveSubscription());
+    }
+
     public static Specification<Athlete> withBirthYear(Integer birthYear) {
         if (birthYear == null) {
             return null;

@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -32,6 +33,18 @@ public class AdminDiscountCodeService {
     public Page<DiscountCodeAdminDto> getAllCodes(Pageable pageable) {
         return discountCodeRepository.findAllByOrderByCreatedAtDesc(pageable)
                 .map(this::mapToAdminDto);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DiscountCodeAdminDto> getAvailableCodes() {
+        Instant now = Instant.now();
+        return discountCodeRepository.findAll().stream()
+                .filter(code -> Boolean.TRUE.equals(code.getIsActive()))
+                .filter(code -> code.getStartsAt() == null || !code.getStartsAt().isAfter(now))
+                .filter(code -> code.getExpiresAt() == null || code.getExpiresAt().isAfter(now))
+                .filter(code -> code.getMaxUses() == null || (code.getCurrentUses() != null ? code.getCurrentUses() : 0) < code.getMaxUses())
+                .map(this::mapToAdminDto)
+                .toList();
     }
 
     @Transactional(readOnly = true)
