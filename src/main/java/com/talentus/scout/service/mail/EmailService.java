@@ -433,6 +433,64 @@ public class EmailService {
         return dispatchEmail(toEmail, subject, htmlBody, mockDetails);
     }
 
+    public boolean sendPaymentInvitationEmail(
+            String toEmail,
+            String recipientName,
+            String athleteName,
+            String checkoutLink,
+            String discountCode,
+            String discountBenefitLabel,
+            String discountExpiryLabel
+    ) {
+        String safeRecipient = recipientName != null && !recipientName.isBlank() ? recipientName : "Representante";
+        String safeAthlete = athleteName != null && !athleteName.isBlank() ? athleteName : "tu atleta";
+        String subject = "Activa el plan de " + safeAthlete + " y destaca ante scouts acreditados — Talentus Scout";
+
+        String couponSection = "";
+        if (discountCode != null && !discountCode.isBlank()) {
+            String expiryHtml = (discountExpiryLabel != null && !discountExpiryLabel.isBlank())
+                    ? "<p style='color: #94A3B8; font-size: 12px; margin: 8px 0 0 0;'>Válido hasta: " + discountExpiryLabel + "</p>"
+                    : "";
+            couponSection = String.format("""
+                    <div style='background: rgba(16, 185, 129, 0.1); border: 1px dashed #10B981; border-radius: 10px; padding: 18px; margin: 22px 0; text-align: center;'>
+                      <p style='color: #A7F3D0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 8px 0;'>Código de descuento exclusivo</p>
+                      <div style='font-size: 24px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.1em; margin: 0;'>%s</div>
+                      <p style='color: #34D399; font-size: 14px; font-weight: 600; margin: 8px 0 0 0;'>%s</p>
+                      %s
+                    </div>
+                    """, discountCode, discountBenefitLabel != null ? discountBenefitLabel : "Beneficio especial aplicable en el checkout", expiryHtml);
+        }
+
+        String htmlBody = String.format("""
+                <div style='font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0A0F1D; color: #F8FAFC; padding: 32px 24px; border-radius: 12px; max-width: 600px; margin: 0 auto; border: 1px solid rgba(255, 255, 255, 0.08);'>
+                  <div style='text-align: center; margin-bottom: 24px;'>
+                    <img src='%s' alt='Talentus Scout' height='110' style='height: 110px; max-height: 120px; width: auto; max-width: 100%%; display: block; margin: 0 auto; border: 0;' />
+                  </div>
+                  <h2 style='color: #10B981; font-size: 20px; font-weight: 700; margin-top: 0; margin-bottom: 16px;'>Haz visible el talento de %s</h2>
+                  <p style='color: #E2E8F0; font-size: 15px; line-height: 1.6; margin-bottom: 16px;'>Hola %s,</p>
+                  <p style='color: #CBD5E1; font-size: 14px; line-height: 1.6; margin-bottom: 16px;'>
+                    El perfil deportivo de <strong>%s</strong> ya está registrado en <strong>Talentus Scout</strong>. Te invitamos cordialmente a activar su plan para habilitar su visibilidad oficial en el directorio consultado por scouts y clubes acreditados.
+                  </p>
+                  <p style='color: #CBD5E1; font-size: 14px; line-height: 1.6; margin-bottom: 16px;'>
+                    Con el plan activo podrás publicar videos de jugadas destacadas, recibir notificaciones en el Radar de Actividad y facilitar que clubes verificados consulten su ficha deportiva oficial.
+                  </p>
+                  %s
+                  <div style='text-align: center; margin: 28px 0;'>
+                    <a href='%s' style='background: #10B981; color: #0A0F1D; font-weight: 700; font-size: 15px; padding: 14px 28px; border-radius: 8px; text-decoration: none; display: inline-block; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);'>
+                      Activar Plan de %s
+                    </a>
+                  </div>
+                  <p style='color: #94A3B8; font-size: 12px; line-height: 1.5; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 16px; margin-top: 24px;'>
+                    Talentus Scout es una plataforma de vitrina y directorio deportivo digital. No realizamos intermediación ni representación contractual de futbolistas.
+                  </p>
+                </div>
+                """, brandingLogoUrl, safeAthlete, safeRecipient, safeAthlete, couponSection, checkoutLink, safeAthlete);
+
+        String mockDetails = String.format("Destinatario: %s (%s)\nAtleta: %s\nCupón: %s\nCheckout: %s",
+                safeRecipient, toEmail, safeAthlete, discountCode != null ? discountCode : "Sin cupón", checkoutLink);
+        return dispatchEmail(toEmail, subject, htmlBody, mockDetails);
+    }
+
     private String renderTemplate(String template, Map<String, String> values) {
         String result = template;
         for (Map.Entry<String, String> entry : values.entrySet()) {

@@ -2,11 +2,15 @@ package com.talentus.scout.service;
 
 import com.talentus.scout.domain.entity.Athlete;
 import com.talentus.scout.domain.entity.AthleteVideo;
+import com.talentus.scout.domain.entity.PaymentInvitationLog;
 import com.talentus.scout.domain.enums.BadgeStatus;
+import com.talentus.scout.domain.enums.SubscriptionStatus;
 import com.talentus.scout.domain.enums.VideoStatus;
 import com.talentus.scout.repository.AthleteBadgeRepository;
 import com.talentus.scout.repository.AthleteRepository;
+import com.talentus.scout.repository.AthleteSubscriptionRepository;
 import com.talentus.scout.repository.AthleteVideoRepository;
+import com.talentus.scout.repository.PaymentInvitationLogRepository;
 import com.talentus.scout.security.ScoutSecurity;
 import com.talentus.scout.specification.AthleteSpecifications;
 import com.talentus.scout.web.dto.AthleteFilterCriteria;
@@ -20,6 +24,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,6 +37,8 @@ public class ScoutDirectoryService {
     private final AthleteRepository athleteRepository;
     private final AthleteBadgeRepository athleteBadgeRepository;
     private final AthleteVideoRepository athleteVideoRepository;
+    private final AthleteSubscriptionRepository athleteSubscriptionRepository;
+    private final PaymentInvitationLogRepository paymentInvitationLogRepository;
     private final ScoutSecurity scoutSecurity;
 
     @Transactional(readOnly = true)
@@ -41,6 +48,9 @@ public class ScoutDirectoryService {
 
     @Transactional(readOnly = true)
     public List<Integer> getAvailableBirthYears(Authentication authentication) {
+        if (scoutSecurity.hasRole(authentication, "ADMIN")) {
+            return athleteRepository.findDistinctBirthYearsNotDeleted();
+        }
         return scoutSecurity.resolveApprovedScoutClubId(authentication)
                 .map(athleteRepository::findDistinctBirthYearsForDirectoryWithClub)
                 .orElseGet(athleteRepository::findDistinctBirthYearsWithActiveRadar);
@@ -59,17 +69,27 @@ public class ScoutDirectoryService {
     ) {
         log.debug("Ejecutando búsqueda en directorio de scouts con criterios: {}", criteria);
 
-        Specification<Athlete> publicRadarSpec = Specification.where(AthleteSpecifications.isPublic())
-                .and(AthleteSpecifications.notDeleted())
-                .and(AthleteSpecifications.hasActiveSubscription())
-                .and(AthleteSpecifications.hasLegalVerificationApproved());
+        boolean isAdmin = scoutSecurity.hasRole(authentication, "ADMIN");
+        Specification<Athlete> spec;
 
-        Optional<UUID> scoutClubIdOpt = scoutSecurity.resolveApprovedScoutClubId(authentication);
-        Specification<Athlete> spec = scoutClubIdOpt
-                .map(clubId -> Specification.where(publicRadarSpec)
-                        .or(Specification.where(AthleteSpecifications.notDeleted())
-                                .and(AthleteSpecifications.withClubId(clubId))))
-                .orElse(publicRadarSpec);
+        if (isAdmin) {
+            spec = Specification.where(AthleteSpecifications.notDeleted());
+            if (criteria != null && criteria.getHasActiveSubscription() != null) {
+                spec = spec.and(AthleteSpecifications.withActiveSubscription(criteria.getHasActiveSubscription()));
+            }
+        } else {
+            Specification<Athlete> publicRadarSpec = Specification.where(AthleteSpecifications.isPublic())
+                    .and(AthleteSpecifications.notDeleted())
+                    .and(AthleteSpecifications.hasActiveSubscription())
+                    .and(AthleteSpecifications.hasLegalVerificationApproved());
+
+            Optional<UUID> scoutClubIdOpt = scoutSecurity.resolveApprovedScoutClubId(authentication);
+            spec = scoutClubIdOpt
+                    .map(clubId -> Specification.where(publicRadarSpec)
+                            .or(Specification.where(AthleteSpecifications.notDeleted())
+                                    .and(AthleteSpecifications.withClubId(clubId))))
+                    .orElse(publicRadarSpec);
+        }
 
         if (criteria != null) {
             if (criteria.getQuery() != null && !criteria.getQuery().isBlank()) {
@@ -108,10 +128,10 @@ public class ScoutDirectoryService {
 
         Page<Athlete> athletesPage = athleteRepository.findAll(spec, pageable);
 
-        return athletesPage.map(this::mapToItem);
+        return athletesPage.map(athlete -> mapToItem(athlete, isAdmin));
     }
 
-    private ScoutDirectoryAthleteItem mapToItem(Athlete athlete) {
+    private ScoutDirectoryAthleteItem mapToItem(Athlete athlete, boolean isAdmin) {
         int birthYear = athlete.getBirthDate() != null ? athlete.getBirthDate().getYear() : 0;
         String category = resolveCategory(birthYear);
 
@@ -152,6 +172,29 @@ public class ScoutDirectoryService {
             clubLogoUrl = athlete.getCurrentClub().getLogoUrl().trim();
         }
 
+        Boolean hasActiveSub = null;
+        String legalStatus = null;
+        Boolean isPublicFlag = null;
+        String recipientEmail = null;
+        Instant lastInviteSentAt = null;
+        String lastInviteCode = null;
+
+        if (isAdmin) {
+            Instant now = Instant.now();
+            hasActiveSub = athleteSubscriptionRepository
+                    .findFirstByAthleteIdAndStatusOrderByEndDateDesc(athlete.getId(), SubscriptionStatus.ACTIVE)
+                    .filter(sub -> sub.getEndDate() != null && sub.getEndDate().isAfter(now))
+                    .isPresent();
+            legalStatus = athlete.getLegalVerificationStatus() != null ? athlete.getLegalVerificationStatus().name() : null;
+            isPublicFlag = athlete.isPublic();
+            recipientEmail = athlete.getTutor() != null ? athlete.getTutor().getEmail() : null;
+            Optional<PaymentInvitationLog> latestLog = paymentInvitationLogRepository.findFirstByAthleteIdOrderBySentAtDesc(athlete.getId());
+            if (latestLog.isPresent()) {
+                lastInviteSentAt = latestLog.get().getSentAt();
+                lastInviteCode = latestLog.get().getDiscountCodeSnapshot();
+            }
+        }
+
         return ScoutDirectoryAthleteItem.builder()
                 .id(athlete.getId())
                 .firstName(athlete.getFirstName())
@@ -181,6 +224,12 @@ public class ScoutDirectoryService {
                 .medicalCertifiedMetrics(medicalCertified)
                 .residenceCountry(residenceCountry)
                 .updatedAt(athlete.getUpdatedAt())
+                .hasActiveSubscription(hasActiveSub)
+                .legalVerificationStatus(legalStatus)
+                .isPublic(isPublicFlag)
+                .recipientEmail(recipientEmail)
+                .lastPaymentInvitationSentAt(lastInviteSentAt)
+                .lastPaymentInvitationCode(lastInviteCode)
                 .build();
     }
 
