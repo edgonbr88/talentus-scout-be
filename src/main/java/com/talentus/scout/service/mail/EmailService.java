@@ -408,7 +408,7 @@ public class EmailService {
                     La organización deportiva <strong>%s</strong> ha precargado a tu(s) representado(s) (<strong>%s</strong>) en la plataforma Talentus Scout para su seguimiento y visibilidad deportiva.
                   </p>
                   <p style='color: #CBD5E1; font-size: 14px; line-height: 1.6; margin-bottom: 24px;'>
-                    Para activar tu cuenta de tutor legal, establecer tu contraseña y completar la información requerida por la normativa LOPNNA (fotos, documentación y consentimiento), ingresa mediante el siguiente enlace:
+                    Para activar tu cuenta de tutor legal, establecer tu contraseña y confirmar tu consentimiento de patria potestad bajo la normativa LOPNNA (Art. 65), ingresa mediante el siguiente enlace:
                   </p>
                   <div style='text-align: center; margin: 28px 0;'>
                     <a href='%s' style='background: #10B981; color: #0A0F1D; font-weight: 700; font-size: 15px; padding: 14px 28px; border-radius: 8px; text-decoration: none; display: inline-block; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);'>
