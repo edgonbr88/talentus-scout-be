@@ -38,6 +38,7 @@ public class ScoutDirectoryAthleteItem {
     private String slug;
     private long verifiedBadgesCount;
     private boolean hasVideo;
+    private UUID featuredVideoId;
     private String featuredVideoPlaybackUrl;
     private String featuredVideoThumbnailUrl;
     private String featuredVideoTitle;
