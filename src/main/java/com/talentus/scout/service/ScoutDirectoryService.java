@@ -123,12 +123,14 @@ public class ScoutDirectoryService {
         );
 
         boolean hasVideo = !readyVideos.isEmpty();
+        UUID featuredVideoId = null;
         String featuredPlaybackUrl = null;
         String featuredThumbnailUrl = null;
         String featuredTitle = null;
 
         if (hasVideo) {
             AthleteVideo primaryVideo = readyVideos.get(0);
+            featuredVideoId = primaryVideo.getId();
             featuredPlaybackUrl = primaryVideo.getPlaybackUrl();
             featuredThumbnailUrl = primaryVideo.getThumbnailUrl();
             featuredTitle = primaryVideo.getTitle();
@@ -172,6 +174,7 @@ public class ScoutDirectoryService {
                 .slug(athlete.getSlug())
                 .verifiedBadgesCount(verifiedBadgesCount)
                 .hasVideo(hasVideo)
+                .featuredVideoId(featuredVideoId)
                 .featuredVideoPlaybackUrl(featuredPlaybackUrl)
                 .featuredVideoThumbnailUrl(featuredThumbnailUrl)
                 .featuredVideoTitle(featuredTitle)

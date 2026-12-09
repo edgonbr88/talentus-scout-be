@@ -1,9 +1,11 @@
 package com.talentus.scout.service;
 
 import com.talentus.scout.domain.entity.Athlete;
+import com.talentus.scout.domain.entity.AthleteVideo;
 import com.talentus.scout.domain.entity.ScoutActivityLog;
 import com.talentus.scout.domain.entity.ScoutProfile;
 import com.talentus.scout.domain.entity.User;
+import com.talentus.scout.domain.enums.UserRole;
 import com.talentus.scout.exception.ResourceNotFoundException;
 import com.talentus.scout.repository.AthleteRepository;
 import com.talentus.scout.repository.ScoutActivityLogRepository;
@@ -113,6 +115,26 @@ public class ScoutContactService {
     }
 
     @Transactional
+    public void recordVideoDownload(String userEmail, AthleteVideo video) {
+        if (userEmail == null || userEmail.isBlank() || video == null || video.getAthlete() == null) {
+            return;
+        }
+        User actor = userRepository.findByEmail(userEmail).orElse(null);
+        if (actor == null) {
+            return;
+        }
+
+        ScoutActivityLog logEntry = ScoutActivityLog.builder()
+                .scout(actor)
+                .athlete(video.getAthlete())
+                .video(video)
+                .activityType("VIDEO_DOWNLOAD")
+                .build();
+        scoutActivityLogRepository.save(logEntry);
+        log.info("Descarga de video registrada en auditoría: logId={}, videoId={}, actor={}", logEntry.getId(), video.getId(), userEmail);
+    }
+
+    @Transactional
     public void recordSearchAppearance(String scoutEmail, List<UUID> athleteIds) {
         if (athleteIds == null || athleteIds.isEmpty()) {
             return;
@@ -180,15 +202,20 @@ public class ScoutContactService {
                 break;
             }
 
-            String scoutClub = scoutProfileRepository.findByUserId(sal.getScout().getId())
-                    .map(ScoutProfile::getOrganizationName)
-                    .filter(org -> !org.isBlank())
-                    .orElse("Scout Independiente");
+            boolean isAdminActor = sal.getScout().getRole() == UserRole.ADMIN;
+            String scoutClub = isAdminActor
+                    ? "Equipo Talentus Scout"
+                    : scoutProfileRepository.findByUserId(sal.getScout().getId())
+                            .map(ScoutProfile::getOrganizationName)
+                            .filter(org -> !org.isBlank())
+                            .orElse("Scout Independiente");
 
-            String scoutRole = scoutProfileRepository.findByUserId(sal.getScout().getId())
-                    .map(ScoutProfile::getScoutRole)
-                    .filter(role -> !role.isBlank())
-                    .orElse("Cazatalentos");
+            String scoutRole = isAdminActor
+                    ? "Administrador"
+                    : scoutProfileRepository.findByUserId(sal.getScout().getId())
+                            .map(ScoutProfile::getScoutRole)
+                            .filter(role -> !role.isBlank())
+                            .orElse("Cazatalentos");
 
             interactionItems.add(ScoutInteractionItem.builder()
                     .scoutName(sal.getScout().getFullName())
@@ -197,6 +224,7 @@ public class ScoutContactService {
                     .activityType(sal.getActivityType())
                     .athleteId(sal.getAthlete().getId())
                     .athleteName(sal.getAthlete().getFirstName() + " " + sal.getAthlete().getLastName())
+                    .videoTitle(sal.getVideo() != null ? sal.getVideo().getTitle() : null)
                     .timestamp(sal.getCreatedAt())
                     .build());
         }

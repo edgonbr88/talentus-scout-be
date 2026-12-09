@@ -2,7 +2,10 @@ package com.talentus.scout.service;
 
 import com.talentus.scout.domain.entity.Athlete;
 import com.talentus.scout.domain.entity.AthleteVideo;
+import com.talentus.scout.domain.entity.ScoutProfile;
 import com.talentus.scout.domain.entity.User;
+import com.talentus.scout.domain.enums.AccountStatus;
+import com.talentus.scout.domain.enums.ScoutVerificationStatus;
 import com.talentus.scout.domain.enums.SubscriptionStatus;
 import com.talentus.scout.domain.enums.UserRole;
 import com.talentus.scout.domain.enums.VideoCategory;
@@ -11,10 +14,12 @@ import com.talentus.scout.exception.ResourceNotFoundException;
 import com.talentus.scout.repository.AthleteRepository;
 import com.talentus.scout.repository.AthleteSubscriptionRepository;
 import com.talentus.scout.repository.AthleteVideoRepository;
+import com.talentus.scout.repository.ScoutProfileRepository;
 import com.talentus.scout.repository.UserRepository;
 import com.talentus.scout.service.video.VideoStreamProvider;
 import com.talentus.scout.service.video.model.UploadTicket;
 import com.talentus.scout.service.video.model.VideoDetails;
+import com.talentus.scout.service.video.model.VideoDownloadResolution;
 import com.talentus.scout.web.dto.video.AthleteVideoResponse;
 import com.talentus.scout.web.dto.video.RequestUploadRequest;
 import com.talentus.scout.web.dto.video.UploadTicketResponse;
@@ -57,6 +62,8 @@ public class VideoService {
     private final AthleteSubscriptionRepository athleteSubscriptionRepository;
     private final UserRepository userRepository;
     private final VideoStreamProvider videoStreamProvider;
+    private final ScoutProfileRepository scoutProfileRepository;
+    private final ScoutContactService scoutContactService;
     private final String uploadDir;
     private final String baseUrl;
     private final boolean videoEnabled;
@@ -76,9 +83,35 @@ public class VideoService {
                 athleteSubscriptionRepository,
                 userRepository,
                 videoStreamProvider,
+                null,
+                null,
                 uploadDir,
                 baseUrl,
                 true
+        );
+    }
+
+    public VideoService(
+            AthleteRepository athleteRepository,
+            AthleteVideoRepository athleteVideoRepository,
+            AthleteSubscriptionRepository athleteSubscriptionRepository,
+            UserRepository userRepository,
+            VideoStreamProvider videoStreamProvider,
+            String uploadDir,
+            String baseUrl,
+            boolean videoEnabled
+    ) {
+        this(
+                athleteRepository,
+                athleteVideoRepository,
+                athleteSubscriptionRepository,
+                userRepository,
+                videoStreamProvider,
+                null,
+                null,
+                uploadDir,
+                baseUrl,
+                videoEnabled
         );
     }
 
@@ -89,6 +122,8 @@ public class VideoService {
             AthleteSubscriptionRepository athleteSubscriptionRepository,
             UserRepository userRepository,
             VideoStreamProvider videoStreamProvider,
+            ScoutProfileRepository scoutProfileRepository,
+            ScoutContactService scoutContactService,
             @Value("${talentus.video.upload-dir:uploads/videos}") String uploadDir,
             @Value("${talentus.video.mock.base-url:http://localhost:8080}") String baseUrl,
             @Value("${talentus.video.enabled:true}") boolean videoEnabled
@@ -98,6 +133,8 @@ public class VideoService {
         this.athleteSubscriptionRepository = athleteSubscriptionRepository;
         this.userRepository = userRepository;
         this.videoStreamProvider = videoStreamProvider;
+        this.scoutProfileRepository = scoutProfileRepository;
+        this.scoutContactService = scoutContactService;
         this.uploadDir = uploadDir;
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.videoEnabled = videoEnabled;
@@ -340,6 +377,71 @@ public class VideoService {
                     log.warn("No se encontró video para providerVideoId={}", details.getProviderVideoId());
                     return new WebhookResponse("IGNORED", "No se encontró video con providerId: " + details.getProviderVideoId());
                 });
+    }
+
+    @Transactional
+    public VideoDownloadResolution prepareVideoDownload(UUID videoId, String currentUserEmail) {
+        if (currentUserEmail == null || currentUserEmail.isBlank()) {
+            throw new AccessDeniedException("Se requiere autenticación para descargar videos.");
+        }
+
+        User currentUser = userRepository.findByEmail(currentUserEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con email: " + currentUserEmail));
+
+        if (currentUser.getRole() != UserRole.ADMIN) {
+            if (currentUser.getRole() != UserRole.SCOUT) {
+                throw new AccessDeniedException("Solo administradores o scouts acreditados pueden descargar videos.");
+            }
+            if (scoutProfileRepository == null) {
+                throw new AccessDeniedException("No se pudo verificar la acreditación del scout.");
+            }
+            ScoutProfile profile = scoutProfileRepository.findByUserEmail(currentUserEmail)
+                    .orElseThrow(() -> new AccessDeniedException("No se encontró perfil de scout asociado a esta cuenta."));
+            if (profile.getVerificationStatus() != ScoutVerificationStatus.APPROVED
+                    || currentUser.getStatus() != AccountStatus.ACTIVE) {
+                throw new AccessDeniedException("Tu perfil de scout debe estar aprobado y activo para descargar videos.");
+            }
+        }
+
+        AthleteVideo video = athleteVideoRepository.findById(videoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Video no encontrado con id: " + videoId));
+
+        if (video.getStatus() != VideoStatus.READY) {
+            throw new IllegalStateException("El video aún no está listo para descarga (estado actual: " + video.getStatus() + ").");
+        }
+
+        VideoDownloadResolution resolution = videoStreamProvider.resolveDownload(video);
+        String filename = buildDownloadFilename(video);
+        resolution.setFilename(filename);
+
+        if (resolution.getStatus() == VideoDownloadResolution.Status.READY && scoutContactService != null) {
+            scoutContactService.recordVideoDownload(currentUserEmail, video);
+        }
+
+        return resolution;
+    }
+
+    private String buildDownloadFilename(AthleteVideo video) {
+        String athletePart = "atleta";
+        if (video.getAthlete() != null) {
+            if (video.getAthlete().getSlug() != null && !video.getAthlete().getSlug().isBlank()) {
+                athletePart = video.getAthlete().getSlug();
+            } else {
+                athletePart = (video.getAthlete().getFirstName() + "-" + video.getAthlete().getLastName());
+            }
+        }
+        String titlePart = (video.getTitle() != null && !video.getTitle().isBlank()) ? video.getTitle() : "video";
+        String combined = sanitizeFilenameSegment(athletePart) + "-" + sanitizeFilenameSegment(titlePart);
+        return combined + ".mp4";
+    }
+
+    private String sanitizeFilenameSegment(String input) {
+        String normalized = java.text.Normalizer.normalize(input, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .toLowerCase()
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("(^-|-$)", "");
+        return normalized.isBlank() ? "video" : normalized;
     }
 
     @Transactional(readOnly = true)

@@ -2,10 +2,12 @@ package com.talentus.scout.service.video.impl;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.talentus.scout.domain.entity.AthleteVideo;
 import com.talentus.scout.domain.enums.VideoStatus;
 import com.talentus.scout.service.video.VideoStreamProvider;
 import com.talentus.scout.service.video.model.UploadTicket;
 import com.talentus.scout.service.video.model.VideoDetails;
+import com.talentus.scout.service.video.model.VideoDownloadResolution;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -167,6 +169,55 @@ public class CloudflareStreamProvider implements VideoStreamProvider {
             throw se;
         } catch (Exception e) {
             throw new SecurityException("Error validando firma HMAC del webhook: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public VideoDownloadResolution resolveDownload(AthleteVideo video) {
+        if (accountId == null || accountId.isBlank() || apiToken == null || apiToken.isBlank()) {
+            throw new IllegalStateException("Las credenciales de Cloudflare Stream no están configuradas en el servidor.");
+        }
+        String providerVideoId = video != null ? video.getProviderVideoId() : null;
+        if (providerVideoId == null || providerVideoId.isBlank()) {
+            throw new IllegalStateException("El video no tiene un identificador de Cloudflare Stream asociado.");
+        }
+
+        String url = String.format("https://api.cloudflare.com/client/v4/accounts/%s/stream/%s/downloads", accountId, providerVideoId);
+        log.info("CloudflareStreamProvider: Resolviendo descarga MP4 para uid={}", providerVideoId);
+
+        try {
+            String responseStr = restClient.post()
+                    .uri(url)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of())
+                    .retrieve()
+                    .body(String.class);
+
+            JsonNode root = objectMapper.readTree(responseStr);
+            JsonNode defaultNode = root.path("result").path("default");
+            String status = defaultNode.path("status").asText("");
+            String downloadUrl = defaultNode.path("url").asText("");
+
+            if ("ready".equalsIgnoreCase(status) && !downloadUrl.isBlank()) {
+                return VideoDownloadResolution.builder()
+                        .status(VideoDownloadResolution.Status.READY)
+                        .downloadUrl(downloadUrl)
+                        .build();
+            }
+
+            if ("inprogress".equalsIgnoreCase(status) || "queued".equalsIgnoreCase(status)) {
+                return VideoDownloadResolution.builder()
+                        .status(VideoDownloadResolution.Status.PROCESSING)
+                        .build();
+            }
+
+            throw new IllegalStateException("Estado de descarga no disponible en Cloudflare Stream: " + status);
+        } catch (IllegalStateException ise) {
+            throw ise;
+        } catch (Exception e) {
+            log.error("Error al solicitar descarga MP4 a Cloudflare Stream para uid={}: {}", providerVideoId, e.getMessage(), e);
+            throw new RuntimeException("Error al preparar descarga MP4 en Cloudflare Stream: " + e.getMessage(), e);
         }
     }
 

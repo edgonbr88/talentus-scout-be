@@ -22,5 +22,6 @@ public class ScoutInteractionItem {
     private String activityType;
     private UUID athleteId;
     private String athleteName;
+    private String videoTitle;
     private Instant timestamp;
 }
