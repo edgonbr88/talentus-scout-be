@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.1</version>
+		<version>4.1.3</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.talentus</groupId>
@@ -52,15 +52,14 @@
 			<artifactId>resend-java</artifactId>
 			<version>3.1.0</version>
 		</dependency>
+		<!-- Versiones gestionadas por spring-boot-starter-parent 4.1.3 (jackson-2-bom 2.21.8; remediación Dependabot #2, #3, #9, #11, #12) -->
 		<dependency>
 			<groupId>com.fasterxml.jackson.core</groupId>
 			<artifactId>jackson-databind</artifactId>
-			<version>2.17.2</version>
 		</dependency>
 		<dependency>
 			<groupId>com.fasterxml.jackson.datatype</groupId>
 			<artifactId>jackson-datatype-jsr310</artifactId>
-			<version>2.17.2</version>
 		</dependency>
 
 		<!-- AWS SDK v2 S3 for Cloudflare R2 object storage and presigned URLs -->
