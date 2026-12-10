@@ -133,7 +133,6 @@ public class ScoutDirectoryService {
 
     private ScoutDirectoryAthleteItem mapToItem(Athlete athlete, boolean isAdmin) {
         int birthYear = athlete.getBirthDate() != null ? athlete.getBirthDate().getYear() : 0;
-        String category = resolveCategory(birthYear);
 
         long verifiedBadgesCount = athleteBadgeRepository.countByAthleteIdAndStatus(athlete.getId(), BadgeStatus.APPROVED);
 
@@ -201,7 +200,6 @@ public class ScoutDirectoryService {
                 .lastName(athlete.getLastName())
                 .birthDate(athlete.getBirthDate())
                 .birthYear(birthYear)
-                .category(category)
                 .primaryPosition(athlete.getPrimaryPosition())
                 .secondaryPosition(athlete.getSecondaryPosition())
                 .preferredFoot(athlete.getPreferredFoot())
@@ -231,17 +229,5 @@ public class ScoutDirectoryService {
                 .lastPaymentInvitationSentAt(lastInviteSentAt)
                 .lastPaymentInvitationCode(lastInviteCode)
                 .build();
-    }
-
-    private String resolveCategory(int birthYear) {
-        if (birthYear >= 2011) {
-            return "Sub-15";
-        } else if (birthYear >= 2009) {
-            return "Sub-17";
-        } else if (birthYear >= 2006) {
-            return "Sub-20";
-        } else {
-            return "Senior";
-        }
     }
 }

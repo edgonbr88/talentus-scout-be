@@ -768,4 +768,16 @@ class ScoutDirectoryIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", is(empty())));
     }
+
+    @Test
+    void getDirectory_DoesNotExposeCategoryFieldAndKeepsBirthYear_TS91() throws Exception {
+        mockMvc.perform(get("/api/v1/scouts/directory")
+                        .header("Authorization", "Bearer " + approvedScoutToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(greaterThanOrEqualTo(2))))
+                .andExpect(jsonPath("$.content[0].category").doesNotExist())
+                .andExpect(jsonPath("$.content[*].category").isEmpty())
+                .andExpect(jsonPath("$.content[?(@.slug == '" + athleteStriker2010.getSlug() + "')].birthYear").value(hasItem(2010)))
+                .andExpect(jsonPath("$.content[?(@.slug == '" + athleteDefender2008.getSlug() + "')].birthYear").value(hasItem(2008)));
+    }
 }
