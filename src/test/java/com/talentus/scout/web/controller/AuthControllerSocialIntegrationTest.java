@@ -2,6 +2,7 @@ package com.talentus.scout.web.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.talentus.scout.domain.entity.User;
+import com.talentus.scout.domain.enums.AccountStatus;
 import com.talentus.scout.domain.enums.UserRole;
 import com.talentus.scout.repository.UserRepository;
 import com.talentus.scout.security.JwtService;
@@ -18,6 +19,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -118,6 +122,106 @@ class AuthControllerSocialIntegrationTest {
                 .andExpect(jsonPath("$.role").value("TUTOR"))
                 .andExpect(jsonPath("$.email").value("tutor.completa@talentusscout.com"))
                 .andExpect(jsonPath("$.token").isString());
+
+        // 3. Reintentar completar perfil para escalar a ADMIN o cambiar rol debe ser rechazado con 403
+        CompleteProfileRequest escalationReq = CompleteProfileRequest.builder()
+                .role(UserRole.ADMIN)
+                .phoneNumber("+584141112233")
+                .build();
+
+        mockMvc.perform(post("/api/v1/auth/social/complete-profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(escalationReq)))
+                .andExpect(status().isForbidden());
+
+        User persisted = userRepository.findByEmail("tutor.completa@talentusscout.com").orElseThrow();
+        assertEquals(UserRole.TUTOR, persisted.getRole());
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/auth/social/complete-profile: Bloquea con 403 auto-asignación de ADMIN y VERIFIER_ORG")
+    void testCompleteProfileBlocksDisallowedRoles() throws Exception {
+        SocialAuthRequest socialReq = SocialAuthRequest.builder()
+                .token("mock-google-token:attacker.oauth@talentusscout.com")
+                .mockName("Attacker OAuth")
+                .build();
+
+        String responseBody = mockMvc.perform(post("/api/v1/auth/social/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(socialReq)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        String token = com.jayway.jsonpath.JsonPath.read(responseBody, "$.token");
+
+        CompleteProfileRequest adminReq = CompleteProfileRequest.builder()
+                .role(UserRole.ADMIN)
+                .phoneNumber("+584121234567")
+                .build();
+
+        mockMvc.perform(post("/api/v1/auth/social/complete-profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(adminReq)))
+                .andExpect(status().isForbidden());
+
+        CompleteProfileRequest verifierReq = CompleteProfileRequest.builder()
+                .role(UserRole.VERIFIER_ORG)
+                .phoneNumber("+584121234567")
+                .organizationName("Club No Verificado")
+                .build();
+
+        mockMvc.perform(post("/api/v1/auth/social/complete-profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(verifierReq)))
+                .andExpect(status().isForbidden());
+
+        User persisted = userRepository.findByEmail("attacker.oauth@talentusscout.com").orElseThrow();
+        assertEquals(UserRole.TUTOR, persisted.getRole());
+        assertFalse(persisted.isProfileCompleted());
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/auth/social/complete-profile: Scout OAuth queda en PENDING_VERIFICATION y bloqueado del directorio")
+    void testCompleteProfileScoutRemainsPendingAndBlockedFromDirectory() throws Exception {
+        SocialAuthRequest socialReq = SocialAuthRequest.builder()
+                .token("mock-google-token:scout.oauth@talentusscout.com")
+                .mockName("Scout OAuth")
+                .build();
+
+        String responseBody = mockMvc.perform(post("/api/v1/auth/social/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(socialReq)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        String initialToken = com.jayway.jsonpath.JsonPath.read(responseBody, "$.token");
+
+        CompleteProfileRequest scoutReq = CompleteProfileRequest.builder()
+                .role(UserRole.SCOUT)
+                .phoneNumber("+584149998877")
+                .organizationName("Academia Test")
+                .scoutRole("Scout Juvenil")
+                .build();
+
+        String completeBody = mockMvc.perform(post("/api/v1/auth/social/complete-profile")
+                        .header("Authorization", "Bearer " + initialToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(scoutReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("SCOUT"))
+                .andReturn().getResponse().getContentAsString();
+
+        String scoutToken = com.jayway.jsonpath.JsonPath.read(completeBody, "$.token");
+
+        User persisted = userRepository.findByEmail("scout.oauth@talentusscout.com").orElseThrow();
+        assertEquals(AccountStatus.PENDING_VERIFICATION, persisted.getStatus());
+
+        mockMvc.perform(get("/api/v1/scouts/directory")
+                        .header("Authorization", "Bearer " + scoutToken))
+                .andExpect(status().isForbidden());
     }
 
     @Test

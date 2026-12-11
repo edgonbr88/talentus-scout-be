@@ -197,6 +197,7 @@ public class AuthController {
     }
 
     @PostMapping("/social/complete-profile")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<AuthResponse> completeProfile(
             @Valid @RequestBody CompleteProfileRequest request,
             Authentication authentication,
