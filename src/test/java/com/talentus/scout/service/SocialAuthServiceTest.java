@@ -21,6 +21,7 @@ import com.talentus.scout.web.dto.SocialAuthResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
@@ -261,7 +262,89 @@ class SocialAuthServiceTest {
         assertNotNull(response);
         assertEquals(UserRole.SCOUT, response.getRole());
         assertTrue(pendingUser.isProfileCompleted());
+        assertEquals(AccountStatus.PENDING_VERIFICATION, pendingUser.getStatus());
         verify(scoutProfileRepository, times(1)).save(any(ScoutProfile.class));
+    }
+
+    @Test
+    @DisplayName("Seguridad: Rechaza auto-asignación del rol ADMIN en completeProfile con AccessDeniedException")
+    void testCompleteProfileRejectsAdminRoleEscalation() {
+        UUID userId = UUID.randomUUID();
+        User pendingUser = User.builder()
+                .id(userId)
+                .email("atacante@ejemplo.com")
+                .role(UserRole.TUTOR)
+                .status(AccountStatus.ACTIVE)
+                .isProfileCompleted(false)
+                .build();
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(pendingUser));
+
+        CompleteProfileRequest request = CompleteProfileRequest.builder()
+                .role(UserRole.ADMIN)
+                .phoneNumber("+584121234567")
+                .build();
+
+        assertThrows(AccessDeniedException.class, () ->
+                socialAuthService.completeProfile(userId, request, "127.0.0.1", "Mozilla"));
+
+        assertEquals(UserRole.TUTOR, pendingUser.getRole());
+        assertFalse(pendingUser.isProfileCompleted());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Seguridad: Rechaza auto-asignación de VERIFIER_ORG en completeProfile con AccessDeniedException")
+    void testCompleteProfileRejectsVerifierOrgRole() {
+        UUID userId = UUID.randomUUID();
+        User pendingUser = User.builder()
+                .id(userId)
+                .email("club.no.verificado@ejemplo.com")
+                .role(UserRole.TUTOR)
+                .status(AccountStatus.ACTIVE)
+                .isProfileCompleted(false)
+                .build();
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(pendingUser));
+
+        CompleteProfileRequest request = CompleteProfileRequest.builder()
+                .role(UserRole.VERIFIER_ORG)
+                .phoneNumber("+584121234567")
+                .organizationName("Club Falso")
+                .build();
+
+        assertThrows(AccessDeniedException.class, () ->
+                socialAuthService.completeProfile(userId, request, "127.0.0.1", "Mozilla"));
+
+        assertEquals(UserRole.TUTOR, pendingUser.getRole());
+        assertFalse(pendingUser.isProfileCompleted());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Seguridad: Rechaza re-ejecución de completeProfile si el perfil ya está completado")
+    void testCompleteProfileRejectsAlreadyCompletedProfile() {
+        UUID userId = UUID.randomUUID();
+        User completedUser = User.builder()
+                .id(userId)
+                .email("tutor.existente@ejemplo.com")
+                .role(UserRole.TUTOR)
+                .status(AccountStatus.ACTIVE)
+                .isProfileCompleted(true)
+                .build();
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(completedUser));
+
+        CompleteProfileRequest request = CompleteProfileRequest.builder()
+                .role(UserRole.SCOUT)
+                .phoneNumber("+584121234567")
+                .build();
+
+        assertThrows(AccessDeniedException.class, () ->
+                socialAuthService.completeProfile(userId, request, "127.0.0.1", "Mozilla"));
+
+        assertEquals(UserRole.TUTOR, completedUser.getRole());
+        verify(userRepository, never()).save(any());
     }
 
     @Test

@@ -22,17 +22,25 @@ import com.talentus.scout.web.dto.SocialAuthRequest;
 import com.talentus.scout.web.dto.SocialAuthResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class SocialAuthService {
+
+    private static final Set<UserRole> ALLOWED_SOCIAL_ONBOARDING_ROLES = EnumSet.of(
+            UserRole.TUTOR,
+            UserRole.SCOUT
+    );
 
     private final UserRepository userRepository;
     private final UserSocialIdentityRepository userSocialIdentityRepository;
@@ -61,26 +69,42 @@ public class SocialAuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + userId));
 
+        if (user.isProfileCompleted()) {
+            log.warn("Intento rechazado de completar/modificar un perfil ya completado para usuario {} (rol actual={})",
+                    user.getEmail(), user.getRole());
+            throw new AccessDeniedException("El perfil de este usuario ya fue completado y su rol no puede modificarse por esta vía.");
+        }
+
+        if (request.getRole() == null || !ALLOWED_SOCIAL_ONBOARDING_ROLES.contains(request.getRole())) {
+            log.warn("Intento rechazado de auto-asignación de rol no permitido ({}) en onboarding social para usuario {}",
+                    request.getRole(), user.getEmail());
+            throw new AccessDeniedException("El rol solicitado no está permitido en el registro de autoservicio.");
+        }
+
+        if (request.getRole() == UserRole.TUTOR && !Boolean.TRUE.equals(request.getAcceptLegalConsent())) {
+            throw new IllegalArgumentException("Debe aceptar expresamente los términos de protección legal y salvaguarda del menor.");
+        }
+
         user.setRole(request.getRole());
         user.setPhoneNumber(request.getPhoneNumber());
         user.setProfileCompleted(true);
+        if (request.getRole() == UserRole.SCOUT) {
+            user.setStatus(AccountStatus.PENDING_VERIFICATION);
+        }
         User savedUser = userRepository.save(user);
 
         // Registro de consentimiento legal si el rol es TUTOR
         if (request.getRole() == UserRole.TUTOR) {
-            if (!Boolean.TRUE.equals(request.getAcceptLegalConsent())) {
-                throw new IllegalArgumentException("Debe aceptar expresamente los términos de protección legal y salvaguarda del menor.");
-            }
-
             java.util.List<TutorLegalConsent> existingConsent = tutorLegalConsentRepository.findByTutorId(savedUser.getId());
             if (existingConsent.isEmpty()) {
-                TutorLegalConsent consent = new TutorLegalConsent(
-                        savedUser,
-                        true,
-                        "1.0",
-                        (ip != null && !ip.isBlank()) ? ip : "127.0.0.1",
-                        (userAgent != null && !userAgent.isBlank()) ? userAgent : "UNKNOWN"
-                );
+                TutorLegalConsent consent = TutorLegalConsent.builder()
+                        .tutor(savedUser)
+                        .acceptedLopnnaTerms(true)
+                        .termsVersion("1.0")
+                        .relationshipType("PARENT")
+                        .ipAddress((ip != null && !ip.isBlank()) ? ip : "127.0.0.1")
+                        .userAgent((userAgent != null && !userAgent.isBlank()) ? userAgent : "UNKNOWN")
+                        .build();
                 tutorLegalConsentRepository.save(consent);
             }
         } else if (request.getRole() == UserRole.SCOUT) {
@@ -90,6 +114,7 @@ public class SocialAuthService {
                         .user(savedUser)
                         .organizationName(request.getOrganizationName() != null ? request.getOrganizationName() : "Independiente")
                         .scoutRole(request.getScoutRole() != null ? request.getScoutRole() : "Scout Reclutador")
+                        .credentialsDocumentUrl("PENDING_UPLOAD")
                         .linkedinUrl(request.getLinkedinUrl())
                         .verificationStatus(ScoutVerificationStatus.PENDING)
                         .build();
