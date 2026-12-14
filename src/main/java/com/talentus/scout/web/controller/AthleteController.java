@@ -3,11 +3,13 @@ package com.talentus.scout.web.controller;
 import com.talentus.scout.service.AthleteService;
 import com.talentus.scout.service.ScoutContactService;
 import com.talentus.scout.service.pdf.AthleteCvPdfService;
+import com.talentus.scout.service.youtube.YouTubeMediaService;
 import com.talentus.scout.web.dto.AthleteResponse;
 import com.talentus.scout.web.dto.CreateAthleteRequest;
 import com.talentus.scout.web.dto.TutorRadarMetricsResponse;
 import com.talentus.scout.web.dto.UpdateAthleteRequest;
 import com.talentus.scout.web.dto.publicprofile.PublicAthleteResponse;
+import com.talentus.scout.web.dto.youtube.YouTubeMediaResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -30,13 +32,16 @@ public class AthleteController {
     private final AthleteService athleteService;
     private final AthleteCvPdfService athleteCvPdfService;
     private final ScoutContactService scoutContactService;
+    private final YouTubeMediaService youTubeMediaService;
 
     public AthleteController(AthleteService athleteService,
                              AthleteCvPdfService athleteCvPdfService,
-                             ScoutContactService scoutContactService) {
+                             ScoutContactService scoutContactService,
+                             YouTubeMediaService youTubeMediaService) {
         this.athleteService = athleteService;
         this.athleteCvPdfService = athleteCvPdfService;
         this.scoutContactService = scoutContactService;
+        this.youTubeMediaService = youTubeMediaService;
     }
 
     @PostMapping
@@ -96,6 +101,16 @@ public class AthleteController {
             Authentication authentication
     ) {
         PublicAthleteResponse response = athleteService.getPublicAthleteBySlug(slug, authentication);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id}/youtube-media")
+    @PreAuthorize("@athleteSecurity.canAccessYouTubeMedia(#id, authentication)")
+    public ResponseEntity<YouTubeMediaResponse> getAthleteYouTubeMedia(
+            @PathVariable("id") UUID id,
+            @RequestParam(value = "pageToken", required = false) String pageToken
+    ) {
+        YouTubeMediaResponse response = youTubeMediaService.getAthleteYouTubeMedia(id, pageToken);
         return ResponseEntity.ok(response);
     }
 

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,6 +18,13 @@ public interface ScoutActivityLogRepository extends JpaRepository<ScoutActivityL
     long countByAthleteTutorIdAndActivityType(UUID tutorId, String activityType);
 
     long countByAthleteTutorId(UUID tutorId);
+
+    boolean existsByScoutIdAndAthleteIdAndActivityTypeAndCreatedAtAfter(
+            UUID scoutId,
+            UUID athleteId,
+            String activityType,
+            Instant createdAt
+    );
 
     @Query("SELECT sal FROM ScoutActivityLog sal " +
            "JOIN FETCH sal.scout s " +

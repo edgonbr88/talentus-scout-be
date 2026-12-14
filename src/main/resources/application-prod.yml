@@ -89,3 +89,10 @@ talentus:
     microsoft:
       client-id: ${MICROSOFT_OAUTH_CLIENT_ID:}
       jwks-uri: https://login.microsoftonline.com/common/discovery/v2.0/keys
+  youtube:
+    api-key: ${YOUTUBE_API_KEY:}
+    api-base-url: ${YOUTUBE_API_BASE_URL:https://www.googleapis.com/youtube/v3}
+    oembed-url: ${YOUTUBE_OEMBED_URL:https://www.youtube.com/oembed}
+    feed-base-url: ${YOUTUBE_FEED_BASE_URL:https://www.youtube.com/feeds/videos.xml}
+    cache-ttl-minutes: ${YOUTUBE_CACHE_TTL_MINUTES:30}
+    max-results: ${YOUTUBE_MAX_RESULTS:20}
