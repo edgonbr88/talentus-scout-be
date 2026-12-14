@@ -98,4 +98,14 @@ public class ScoutDirectoryController {
         scoutContactService.recordProfileView(authentication.getName(), athleteId);
         return ResponseEntity.ok().build();
     }
+
+    @PostMapping("/athletes/{athleteId}/youtube-play")
+    @PreAuthorize("hasRole('SCOUT') and @scoutSecurity.isVerifiedScout(authentication)")
+    public ResponseEntity<Void> logYouTubePlay(
+            @PathVariable("athleteId") UUID athleteId,
+            Authentication authentication
+    ) {
+        scoutContactService.recordYouTubeVideoPlay(authentication.getName(), athleteId);
+        return ResponseEntity.noContent().build();
+    }
 }

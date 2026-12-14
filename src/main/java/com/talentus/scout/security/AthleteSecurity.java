@@ -12,9 +12,11 @@ import java.util.UUID;
 public class AthleteSecurity {
 
     private final AthleteRepository athleteRepository;
+    private final ScoutSecurity scoutSecurity;
 
-    public AthleteSecurity(AthleteRepository athleteRepository) {
+    public AthleteSecurity(AthleteRepository athleteRepository, ScoutSecurity scoutSecurity) {
         this.athleteRepository = athleteRepository;
+        this.scoutSecurity = scoutSecurity;
     }
 
     @Transactional(readOnly = true)
@@ -47,6 +49,17 @@ public class AthleteSecurity {
             return true;
         }
 
+        return isOwner(athleteId, authentication);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean canAccessYouTubeMedia(UUID athleteId, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated() || athleteId == null) {
+            return false;
+        }
+        if (scoutSecurity.isApprovedScoutOrAdmin(authentication)) {
+            return true;
+        }
         return isOwner(athleteId, authentication);
     }
 }

@@ -385,7 +385,8 @@ public class AthleteService {
                 .collect(Collectors.toList());
 
         int age = AthleteFieldNormalizer.calculateSafeAge(athlete.getBirthDate());
-        PublicSocialLinksDto socialLinksDto = buildPublicSocialLinksIfAuthorized(athlete, authentication);
+        boolean isOwnerViewer = isDirectAthleteOwner(athlete, authentication);
+        PublicSocialLinksDto socialLinksDto = buildPublicSocialLinksIfAuthorized(athlete, authentication, isOwnerViewer);
 
         Boolean hasActiveSub = null;
         String recipientEmail = null;
@@ -421,6 +422,7 @@ public class AthleteService {
                 .badges(badgeDtos)
                 .videos(videoDtos)
                 .socialLinks(socialLinksDto)
+                .ownerPreview(isOwnerViewer ? Boolean.TRUE : null)
                 .hasActiveSubscription(hasActiveSub)
                 .recipientEmail(recipientEmail)
                 .build();
@@ -657,8 +659,21 @@ public class AthleteService {
         return false;
     }
 
-    private PublicSocialLinksDto buildPublicSocialLinksIfAuthorized(Athlete athlete, Authentication authentication) {
-        if (!scoutSecurity.isApprovedScoutOrAdmin(authentication)) {
+    private boolean isDirectAthleteOwner(Athlete athlete, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated() || athlete == null) {
+            return false;
+        }
+        return athlete.getTutor() != null
+                && athlete.getTutor().getEmail() != null
+                && athlete.getTutor().getEmail().equalsIgnoreCase(authentication.getName());
+    }
+
+    private PublicSocialLinksDto buildPublicSocialLinksIfAuthorized(
+            Athlete athlete,
+            Authentication authentication,
+            boolean isOwnerViewer
+    ) {
+        if (!isOwnerViewer && !scoutSecurity.isApprovedScoutOrAdmin(authentication)) {
             return null;
         }
 

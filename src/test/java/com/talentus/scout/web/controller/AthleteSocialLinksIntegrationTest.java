@@ -386,19 +386,40 @@ class AthleteSocialLinksIntegrationTest {
         // Anonymous visitor -> socialLinks MUST be null
         mockMvc.perform(get("/api/v1/athletes/public/" + athleteWithLinks.getSlug()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.socialLinks").value(nullValue()));
+                .andExpect(jsonPath("$.socialLinks").value(nullValue()))
+                .andExpect(jsonPath("$.ownerPreview").value(nullValue()));
 
-        // Authenticated TUTOR -> socialLinks MUST be null
+        // Authenticated OWNER TUTOR (TS-93) -> socialLinks populated in owner preview mode
         mockMvc.perform(get("/api/v1/athletes/public/" + athleteWithLinks.getSlug())
                         .header("Authorization", "Bearer " + tutorToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.socialLinks").value(nullValue()));
+                .andExpect(jsonPath("$.ownerPreview").value(true))
+                .andExpect(jsonPath("$.socialLinks.instagramUrl").value("https://instagram.com/mateo_oficial"))
+                .andExpect(jsonPath("$.socialLinks.youtubeUrl").value("https://www.youtube.com/watch?v=abc123"));
 
-        // Authenticated ATHLETE -> socialLinks MUST be null
+        // Authenticated NON-OWNER TUTOR -> socialLinks MUST be null
+        User otherTutor = userRepository.save(User.builder()
+                .email("other.tutor." + System.nanoTime() + "@talentus.app")
+                .passwordHash(passwordEncoder.encode("Password123*"))
+                .fullName("Otro Tutor")
+                .phoneNumber("+584149998877")
+                .role(UserRole.TUTOR)
+                .status(AccountStatus.ACTIVE)
+                .build());
+        String otherTutorToken = jwtService.generateToken(otherTutor);
+
+        mockMvc.perform(get("/api/v1/athletes/public/" + athleteWithLinks.getSlug())
+                        .header("Authorization", "Bearer " + otherTutorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.socialLinks").value(nullValue()))
+                .andExpect(jsonPath("$.ownerPreview").value(nullValue()));
+
+        // Authenticated NON-OWNER ATHLETE -> socialLinks MUST be null
         mockMvc.perform(get("/api/v1/athletes/public/" + athleteWithLinks.getSlug())
                         .header("Authorization", "Bearer " + athleteRoleToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.socialLinks").value(nullValue()));
+                .andExpect(jsonPath("$.socialLinks").value(nullValue()))
+                .andExpect(jsonPath("$.ownerPreview").value(nullValue()));
 
         // Authenticated PENDING SCOUT -> socialLinks MUST be null
         mockMvc.perform(get("/api/v1/athletes/public/" + athleteWithLinks.getSlug())

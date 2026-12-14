@@ -7,6 +7,7 @@ import com.talentus.scout.exception.EmailAlreadyExistsException;
 import com.talentus.scout.exception.InvalidTokenException;
 import com.talentus.scout.exception.ResourceNotFoundException;
 import com.talentus.scout.exception.VexPayApiException;
+import com.talentus.scout.exception.YouTubeIntegrationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -136,6 +137,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleVexPayApiException(VexPayApiException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
         problem.setTitle("VexPay Gateway Error");
+        problem.setProperty("errorCode", ex.getErrorCode());
+        problem.setProperty("message", ex.getMessage());
+        problem.setProperty("timestamp", Instant.now().toString());
+        return ResponseEntity.status(ex.getStatus()).body(problem);
+    }
+
+    @ExceptionHandler(YouTubeIntegrationException.class)
+    public ResponseEntity<ProblemDetail> handleYouTubeIntegrationException(YouTubeIntegrationException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
+        problem.setTitle("YouTube Media Integration Error");
         problem.setProperty("errorCode", ex.getErrorCode());
         problem.setProperty("message", ex.getMessage());
         problem.setProperty("timestamp", Instant.now().toString());

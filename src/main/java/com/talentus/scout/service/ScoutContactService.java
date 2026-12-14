@@ -115,6 +115,42 @@ public class ScoutContactService {
     }
 
     @Transactional
+    public void recordYouTubeVideoPlay(String scoutEmail, UUID athleteId) {
+        if (scoutEmail == null || scoutEmail.isBlank() || athleteId == null) {
+            return;
+        }
+        User scoutUser = userRepository.findByEmail(scoutEmail).orElse(null);
+        if (scoutUser == null || scoutUser.getRole() != UserRole.SCOUT) {
+            return;
+        }
+
+        Athlete athlete = athleteRepository.findById(athleteId)
+                .filter(a -> a.getDeletedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Atleta no encontrado"));
+
+        java.time.Instant windowStart = java.time.Instant.now().minus(java.time.Duration.ofMinutes(5));
+        boolean alreadyLoggedRecently = scoutActivityLogRepository
+                .existsByScoutIdAndAthleteIdAndActivityTypeAndCreatedAtAfter(
+                        scoutUser.getId(),
+                        athlete.getId(),
+                        "YOUTUBE_VIDEO_PLAY",
+                        windowStart
+                );
+        if (alreadyLoggedRecently) {
+            log.debug("Reproducción YouTube deduplicada dentro de ventana de 5 min (scout={}, athlete={})", scoutEmail, athleteId);
+            return;
+        }
+
+        ScoutActivityLog logEntry = ScoutActivityLog.builder()
+                .scout(scoutUser)
+                .athlete(athlete)
+                .activityType("YOUTUBE_VIDEO_PLAY")
+                .build();
+        scoutActivityLogRepository.save(logEntry);
+        log.info("Reproducción embebida de YouTube registrada en Radar: logId={}, athleteId={}, scout={}", logEntry.getId(), athleteId, scoutEmail);
+    }
+
+    @Transactional
     public void recordVideoDownload(String userEmail, AthleteVideo video) {
         if (userEmail == null || userEmail.isBlank() || video == null || video.getAthlete() == null) {
             return;

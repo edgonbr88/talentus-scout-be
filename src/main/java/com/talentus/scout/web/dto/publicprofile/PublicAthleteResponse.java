@@ -36,6 +36,8 @@ public class PublicAthleteResponse {
     private List<PublicBadgeDto> badges;
     private List<PublicVideoDto> videos;
     private PublicSocialLinksDto socialLinks;
+    // Vista previa del propietario autenticado (TS-93)
+    private Boolean ownerPreview;
     // Metadatos exclusivos para ADMIN (TS-90)
     private Boolean hasActiveSubscription;
     private String recipientEmail;
