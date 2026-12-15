@@ -39,6 +39,8 @@ public class ScoutIndividualAthleteRequest {
 
     private String genero;
 
+    private String sportCode;
+
     @NotBlank(message = "La posición principal es obligatoria")
     private String posicionPrincipal;
 

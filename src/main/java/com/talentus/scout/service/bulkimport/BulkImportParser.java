@@ -6,10 +6,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
-import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.stereotype.Component;
 
-import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
@@ -17,7 +22,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 @Component
 @Slf4j
@@ -25,16 +38,42 @@ public class BulkImportParser {
 
     public static final String[] EXPECTED_HEADERS = {
             "primer_nombre", "segundo_nombre", "primer_apellido", "segundo_apellido",
-            "cedula_identidad_atleta", "fecha_nacimiento", "genero", "posicion_principal",
-            "posicion_secundaria", "pie_dominante", "nacionalidad", "altura_cm",
-            "peso_kg", "nombre_completo_tutor", "cedula_identidad_tutor",
-            "correo_tutor", "telefono_tutor"
+            "cedula_identidad_atleta", "fecha_nacimiento", "genero", "deporte",
+            "posicion_principal", "posicion_secundaria", "pierna_o_perfil_habil",
+            "nacionalidad", "altura_cm", "peso_kg", "nombre_completo_tutor",
+            "cedula_identidad_tutor", "correo_tutor", "telefono_tutor"
     };
+
+    private static final List<String> REQUIRED_BASE_HEADERS = List.of(
+            "primer_nombre", "segundo_nombre", "primer_apellido", "segundo_apellido",
+            "cedula_identidad_atleta", "fecha_nacimiento", "genero", "posicion_principal",
+            "posicion_secundaria", "nacionalidad", "altura_cm", "peso_kg",
+            "nombre_completo_tutor", "cedula_identidad_tutor", "correo_tutor", "telefono_tutor"
+    );
+
+    private static final List<String> SPORT_HEADER_ALIASES = List.of(
+            "DEPORTE", "DISCIPLINA", "SPORT", "SPORT CODE"
+    );
+
+    private static final List<String> LATERALITY_HEADER_ALIASES = List.of(
+            "PIERNA O PERFIL HABIL",
+            "PIERNA / PERFIL HABIL",
+            "PIERNA PERFIL HABIL",
+            "PIE DOMINANTE",
+            "PIERNA HABIL",
+            "PIE HABIL",
+            "PERFIL HABIL"
+    );
 
     private static final DateTimeFormatter ISO_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter LATIN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public List<BulkImportRowDto> parseCsv(InputStream inputStream) throws Exception {
+        return parseCsv(inputStream, AthleteFieldNormalizer.DEFAULT_SPORT_CODE);
+    }
+
+    public List<BulkImportRowDto> parseCsv(InputStream inputStream, String defaultSportCode) throws Exception {
+        String resolvedDefaultSport = resolveDefaultSport(defaultSportCode);
         List<BulkImportRowDto> rows = new ArrayList<>();
         try (InputStreamReader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8);
              CSVParser parser = CSVFormat.DEFAULT
@@ -46,12 +85,20 @@ public class BulkImportParser {
                      .build()
                      .parse(reader)) {
 
-            validateHeaders(parser.getHeaderNames());
+            List<String> rawHeaders = parser.getHeaderNames();
+            Map<String, String> normalizedToOriginal = new HashMap<>();
+            for (String h : rawHeaders) {
+                String normalized = normalizeHeaderKey(h);
+                if (!normalized.isEmpty()) {
+                    normalizedToOriginal.putIfAbsent(normalized, h);
+                }
+            }
+            validateHeaders(new ArrayList<>(normalizedToOriginal.keySet()));
 
             int rowIdx = 1; // 1-indexed for user readability
             for (CSVRecord record : parser) {
                 rowIdx++;
-                BulkImportRowDto dto = mapCsvRecordToDto(record, rowIdx);
+                BulkImportRowDto dto = mapCsvRecordToDto(record, normalizedToOriginal, rowIdx, resolvedDefaultSport);
                 if (dto != null) {
                     rows.add(dto);
                 }
@@ -61,6 +108,11 @@ public class BulkImportParser {
     }
 
     public List<BulkImportRowDto> parseExcel(InputStream inputStream) throws Exception {
+        return parseExcel(inputStream, AthleteFieldNormalizer.DEFAULT_SPORT_CODE);
+    }
+
+    public List<BulkImportRowDto> parseExcel(InputStream inputStream, String defaultSportCode) throws Exception {
+        String resolvedDefaultSport = resolveDefaultSport(defaultSportCode);
         List<BulkImportRowDto> rows = new ArrayList<>();
         try (Workbook workbook = WorkbookFactory.create(inputStream)) {
             Sheet sheet = workbook.getSheetAt(0);
@@ -75,9 +127,9 @@ public class BulkImportParser {
 
             Map<String, Integer> headerMap = new HashMap<>();
             for (Cell cell : headerRow) {
-                String val = getCellStringValue(cell).trim().toLowerCase();
-                if (!val.isEmpty()) {
-                    headerMap.put(val, cell.getColumnIndex());
+                String normalized = normalizeHeaderKey(getCellStringValue(cell));
+                if (!normalized.isEmpty()) {
+                    headerMap.putIfAbsent(normalized, cell.getColumnIndex());
                 }
             }
 
@@ -89,7 +141,7 @@ public class BulkImportParser {
                 if (row == null || isRowEmpty(row)) {
                     continue;
                 }
-                BulkImportRowDto dto = mapExcelRowToDto(row, headerMap, r + 1);
+                BulkImportRowDto dto = mapExcelRowToDto(row, headerMap, r + 1, resolvedDefaultSport);
                 if (dto != null) {
                     rows.add(dto);
                 }
@@ -99,6 +151,11 @@ public class BulkImportParser {
     }
 
     public List<BulkImportRowDto> parseMatrixData(List<List<Object>> values) {
+        return parseMatrixData(values, AthleteFieldNormalizer.DEFAULT_SPORT_CODE);
+    }
+
+    public List<BulkImportRowDto> parseMatrixData(List<List<Object>> values, String defaultSportCode) {
+        String resolvedDefaultSport = resolveDefaultSport(defaultSportCode);
         List<BulkImportRowDto> rows = new ArrayList<>();
         if (values == null || values.isEmpty()) {
             throw new IllegalArgumentException("No se encontraron datos en la hoja seleccionada");
@@ -108,10 +165,10 @@ public class BulkImportParser {
         Map<String, Integer> headerMap = new HashMap<>();
         List<String> headerNames = new ArrayList<>();
         for (int i = 0; i < headerList.size(); i++) {
-            String col = String.valueOf(headerList.get(i)).trim().toLowerCase();
-            if (!col.isEmpty()) {
-                headerMap.put(col, i);
-                headerNames.add(col);
+            String normalized = normalizeHeaderKey(String.valueOf(headerList.get(i)));
+            if (!normalized.isEmpty()) {
+                headerMap.putIfAbsent(normalized, i);
+                headerNames.add(normalized);
             }
         }
 
@@ -122,7 +179,7 @@ public class BulkImportParser {
             if (row == null || row.isEmpty()) {
                 continue;
             }
-            BulkImportRowDto dto = mapMatrixRowToDto(row, headerMap, r + 1);
+            BulkImportRowDto dto = mapMatrixRowToDto(row, headerMap, r + 1, resolvedDefaultSport);
             if (dto != null) {
                 rows.add(dto);
             }
@@ -130,37 +187,76 @@ public class BulkImportParser {
         return rows;
     }
 
-    private void validateHeaders(List<String> foundHeaders) {
-        Set<String> normalizedFound = new HashSet<>();
-        for (String h : foundHeaders) {
-            normalizedFound.add(h.trim().toLowerCase());
+    private String resolveDefaultSport(String defaultSportCode) {
+        if (defaultSportCode == null || defaultSportCode.isBlank()) {
+            return AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
         }
+        return AthleteFieldNormalizer.normalizeSportCode(defaultSportCode);
+    }
+
+    private String normalizeHeaderKey(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        return AthleteFieldNormalizer.normalizeKey(raw.replace('/', ' '));
+    }
+
+    private void validateHeaders(List<String> normalizedFoundHeaders) {
+        Set<String> normalizedFound = new HashSet<>(normalizedFoundHeaders);
 
         List<String> missing = new ArrayList<>();
-        for (String expected : EXPECTED_HEADERS) {
-            if (!normalizedFound.contains(expected)) {
+        for (String expected : REQUIRED_BASE_HEADERS) {
+            if (!normalizedFound.contains(normalizeHeaderKey(expected))) {
                 missing.add(expected);
             }
         }
 
+        boolean hasLaterality = LATERALITY_HEADER_ALIASES.stream().anyMatch(normalizedFound::contains);
+        if (!hasLaterality) {
+            missing.add("pierna_o_perfil_habil");
+        }
+
         if (!missing.isEmpty()) {
-            throw new IllegalArgumentException("La plantilla no contiene todas las columnas requeridas. Faltan: " + String.join(", ", missing));
+            throw new IllegalArgumentException(
+                    "La plantilla no contiene todas las columnas requeridas. Faltan: " + String.join(", ", missing));
         }
     }
 
-    private BulkImportRowDto mapCsvRecordToDto(CSVRecord record, int rowNum) {
-        return buildRowDto(rowNum, col -> record.isMapped(col) ? record.get(col) : null);
+    private BulkImportRowDto mapCsvRecordToDto(
+            CSVRecord record,
+            Map<String, String> normalizedToOriginal,
+            int rowNum,
+            String defaultSportCode
+    ) {
+        return buildRowDto(rowNum, defaultSportCode, col -> {
+            String orig = normalizedToOriginal.get(normalizeHeaderKey(col));
+            return (orig != null && record.isMapped(orig)) ? record.get(orig) : null;
+        });
     }
 
-    private BulkImportRowDto mapExcelRowToDto(Row row, Map<String, Integer> headerMap, int rowNum) {
-        return buildRowDto(rowNum, col -> getVal(row, headerMap, col));
+    private BulkImportRowDto mapExcelRowToDto(
+            Row row,
+            Map<String, Integer> headerMap,
+            int rowNum,
+            String defaultSportCode
+    ) {
+        return buildRowDto(rowNum, defaultSportCode, col -> getVal(row, headerMap, col));
     }
 
-    private BulkImportRowDto mapMatrixRowToDto(List<Object> row, Map<String, Integer> headerMap, int rowNum) {
-        return buildRowDto(rowNum, col -> getMatrixVal(row, headerMap, col));
+    private BulkImportRowDto mapMatrixRowToDto(
+            List<Object> row,
+            Map<String, Integer> headerMap,
+            int rowNum,
+            String defaultSportCode
+    ) {
+        return buildRowDto(rowNum, defaultSportCode, col -> getMatrixVal(row, headerMap, col));
     }
 
-    private BulkImportRowDto buildRowDto(int rowNum, java.util.function.Function<String, String> fieldExtractor) {
+    private BulkImportRowDto buildRowDto(
+            int rowNum,
+            String defaultSportCode,
+            Function<String, String> fieldExtractor
+    ) {
         List<String> rowErrors = new ArrayList<>();
 
         String rawBirthDate = clean(fieldExtractor.apply("fecha_nacimiento"));
@@ -175,10 +271,31 @@ public class BulkImportParser {
             }
         }
 
+        String rawSport = extractFirstPresent(fieldExtractor, SPORT_HEADER_ALIASES);
+        String resolvedSportCode = defaultSportCode;
+        boolean sportValid = true;
+        if (rawSport != null) {
+            try {
+                resolvedSportCode = AthleteFieldNormalizer.normalizeSportCode(rawSport);
+            } catch (IllegalArgumentException ex) {
+                sportValid = false;
+                rowErrors.add("Fila " + rowNum + ": " + ex.getMessage());
+            }
+        }
+
+        final String sportForPosition = resolvedSportCode;
+        String rawPrimaryPos = clean(fieldExtractor.apply("posicion_principal"));
+        String rawSecondaryPos = clean(fieldExtractor.apply("posicion_secundaria"));
+        String rawLaterality = extractFirstPresent(fieldExtractor, LATERALITY_HEADER_ALIASES);
+
         String genero = normalizeSafely(() -> AthleteFieldNormalizer.normalizeGender(clean(fieldExtractor.apply("genero"))), "MALE", rowErrors);
-        String posicionPrincipal = normalizeSafely(() -> AthleteFieldNormalizer.normalizePosition(clean(fieldExtractor.apply("posicion_principal")), true), null, rowErrors);
-        String posicionSecundaria = normalizeSafely(() -> AthleteFieldNormalizer.normalizePosition(clean(fieldExtractor.apply("posicion_secundaria")), false), null, rowErrors);
-        String pieDominante = normalizeSafely(() -> AthleteFieldNormalizer.normalizePreferredFoot(clean(fieldExtractor.apply("pie_dominante"))), "DERECHO", rowErrors);
+        String posicionPrincipal = null;
+        String posicionSecundaria = null;
+        if (sportValid) {
+            posicionPrincipal = normalizePositionForRow(rawPrimaryPos, sportForPosition, true, rowNum, rowErrors);
+            posicionSecundaria = normalizePositionForRow(rawSecondaryPos, sportForPosition, false, rowNum, rowErrors);
+        }
+        String pieDominante = normalizeSafely(() -> AthleteFieldNormalizer.normalizePreferredFoot(rawLaterality), "DERECHO", rowErrors);
         String nacionalidad = normalizeSafely(() -> AthleteFieldNormalizer.normalizeNationality(clean(fieldExtractor.apply("nacionalidad"))), "Venezuela", rowErrors);
 
         return BulkImportRowDto.builder()
@@ -190,6 +307,7 @@ public class BulkImportParser {
                 .cedulaIdentidadAtleta(clean(fieldExtractor.apply("cedula_identidad_atleta")))
                 .fechaNacimiento(parsedBirthDate)
                 .genero(genero)
+                .sportCode(resolvedSportCode)
                 .posicionPrincipal(posicionPrincipal)
                 .posicionSecundaria(posicionSecundaria)
                 .pieDominante(pieDominante)
@@ -204,7 +322,33 @@ public class BulkImportParser {
                 .build();
     }
 
-    private String normalizeSafely(java.util.function.Supplier<String> normalizer, String fallback, List<String> errors) {
+    private String normalizePositionForRow(
+            String rawPosition,
+            String sportCode,
+            boolean required,
+            int rowNum,
+            List<String> rowErrors
+    ) {
+        try {
+            return AthleteFieldNormalizer.normalizePosition(rawPosition, sportCode, required);
+        } catch (IllegalArgumentException ex) {
+            String sportName = AthleteFieldNormalizer.getSportDisplayName(sportCode);
+            rowErrors.add("Fila " + rowNum + ": la posición '" + rawPosition + "' no es válida para " + sportName);
+            return null;
+        }
+    }
+
+    private String extractFirstPresent(Function<String, String> fieldExtractor, List<String> aliases) {
+        for (String alias : aliases) {
+            String val = clean(fieldExtractor.apply(alias));
+            if (val != null) {
+                return val;
+            }
+        }
+        return null;
+    }
+
+    private String normalizeSafely(Supplier<String> normalizer, String fallback, List<String> errors) {
         try {
             return normalizer.get();
         } catch (IllegalArgumentException ex) {
@@ -214,14 +358,14 @@ public class BulkImportParser {
     }
 
     private String getVal(Row row, Map<String, Integer> headerMap, String colName) {
-        Integer idx = headerMap.get(colName.toLowerCase());
+        Integer idx = headerMap.get(normalizeHeaderKey(colName));
         if (idx == null) return null;
         Cell cell = row.getCell(idx);
         return getCellStringValue(cell);
     }
 
     private String getMatrixVal(List<Object> row, Map<String, Integer> headerMap, String colName) {
-        Integer idx = headerMap.get(colName.toLowerCase());
+        Integer idx = headerMap.get(normalizeHeaderKey(colName));
         if (idx == null || idx >= row.size()) return null;
         Object val = row.get(idx);
         return val != null ? String.valueOf(val).trim() : null;

@@ -8,6 +8,7 @@ import com.talentus.scout.domain.entity.ScoutProfile;
 import com.talentus.scout.domain.entity.User;
 import com.talentus.scout.domain.enums.BulkImportSourceType;
 import com.talentus.scout.domain.enums.BulkImportStatus;
+import com.talentus.scout.domain.enums.UserRole;
 import com.talentus.scout.repository.BulkImportJobRepository;
 import com.talentus.scout.repository.ClubOrganizationRepository;
 import com.talentus.scout.repository.ScoutProfileRepository;
@@ -25,6 +26,7 @@ import org.apache.commons.csv.CSVPrinter;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -52,6 +54,11 @@ public class BulkImportService {
 
     @Transactional
     public BulkImportJobResponseDto startFileUploadJob(UUID scoutUserId, MultipartFile file) {
+        return startFileUploadJob(scoutUserId, file, null);
+    }
+
+    @Transactional
+    public BulkImportJobResponseDto startFileUploadJob(UUID scoutUserId, MultipartFile file, String defaultSportCode) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Debe seleccionar un archivo válido para importar");
         }
@@ -67,9 +74,9 @@ public class BulkImportService {
         List<BulkImportRowDto> rows;
         try {
             if (sourceType == BulkImportSourceType.FILE_CSV) {
-                rows = parser.parseCsv(file.getInputStream());
+                rows = parser.parseCsv(file.getInputStream(), defaultSportCode);
             } else {
-                rows = parser.parseExcel(file.getInputStream());
+                rows = parser.parseExcel(file.getInputStream(), defaultSportCode);
             }
         } catch (Exception e) {
             log.error("Error al procesar el archivo de importación: {}", e.getMessage(), e);
@@ -99,6 +106,11 @@ public class BulkImportService {
 
     @Transactional
     public BulkImportJobResponseDto startGoogleSheetJob(UUID scoutUserId, String sheetUrlOrId) {
+        return startGoogleSheetJob(scoutUserId, sheetUrlOrId, null);
+    }
+
+    @Transactional
+    public BulkImportJobResponseDto startGoogleSheetJob(UUID scoutUserId, String sheetUrlOrId, String defaultSportCode) {
         ScoutContext context = validateAndResolveScoutContext(scoutUserId);
         User scoutUser = context.scoutUser();
         String orgName = context.organizationName();
@@ -108,7 +120,7 @@ public class BulkImportService {
         String sheetId = googleSheetsService.extractSheetId(sheetUrlOrId);
         try {
             List<List<Object>> values = googleSheetsService.readSheetData(sheetId);
-            rows = parser.parseMatrixData(values);
+            rows = parser.parseMatrixData(values, defaultSportCode);
         } catch (Exception e) {
             log.error("Error al leer la hoja de Google Sheets: {}", e.getMessage(), e);
             throw new IllegalArgumentException("Error al leer Google Sheets: " + e.getMessage());
@@ -142,12 +154,15 @@ public class BulkImportService {
     ) {
         ScoutContext context = validateAndResolveScoutContext(scoutUserId);
 
+        String normalizedSportCode = (request.getSportCode() != null && !request.getSportCode().isBlank())
+                ? AthleteFieldNormalizer.normalizeSportCode(request.getSportCode())
+                : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
         String normalizedGender = (request.getGenero() != null && !request.getGenero().isBlank())
                 ? AthleteFieldNormalizer.normalizeGender(request.getGenero())
                 : "MALE";
-        String normalizedPrimaryPosition = AthleteFieldNormalizer.normalizePosition(request.getPosicionPrincipal(), true);
+        String normalizedPrimaryPosition = AthleteFieldNormalizer.normalizePosition(request.getPosicionPrincipal(), normalizedSportCode, true);
         String normalizedSecondaryPosition = (request.getPosicionSecundaria() != null && !request.getPosicionSecundaria().isBlank())
-                ? AthleteFieldNormalizer.normalizePosition(request.getPosicionSecundaria(), false)
+                ? AthleteFieldNormalizer.normalizePosition(request.getPosicionSecundaria(), normalizedSportCode, false)
                 : null;
         String normalizedFoot = (request.getPieDominante() != null && !request.getPieDominante().isBlank())
                 ? AthleteFieldNormalizer.normalizePreferredFoot(request.getPieDominante())
@@ -165,6 +180,7 @@ public class BulkImportService {
                 .cedulaIdentidadAtleta(request.getCedulaIdentidadAtleta())
                 .fechaNacimiento(request.getFechaNacimiento())
                 .genero(normalizedGender)
+                .sportCode(normalizedSportCode)
                 .posicionPrincipal(normalizedPrimaryPosition)
                 .posicionSecundaria(normalizedSecondaryPosition)
                 .pieDominante(normalizedFoot)
@@ -184,15 +200,15 @@ public class BulkImportService {
         User scoutUser = userRepository.findById(scoutUserId)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario scout no encontrado"));
 
-        if (scoutUser.getRole() == com.talentus.scout.domain.enums.UserRole.ADMIN) {
-            throw new org.springframework.security.access.AccessDeniedException(
+        if (scoutUser.getRole() == UserRole.ADMIN) {
+            throw new AccessDeniedException(
                     "El rol Administrador no tiene permitido realizar operaciones de carga masiva de atletas."
             );
         }
 
         Optional<ScoutProfile> optProfile = scoutProfileRepository.findByUserId(scoutUserId);
         if (optProfile.isEmpty() || !optProfile.get().isBulkImportEnabled()) {
-            throw new org.springframework.security.access.AccessDeniedException(
+            throw new AccessDeniedException(
                     "Tu perfil de scout no tiene habilitada la funcionalidad de carga masiva. Contacta al administrador."
             );
         }
@@ -237,10 +253,17 @@ public class BulkImportService {
     }
 
     public byte[] downloadTemplate(String format) {
+        return downloadTemplate(format, AthleteFieldNormalizer.DEFAULT_SPORT_CODE);
+    }
+
+    public byte[] downloadTemplate(String format, String sportCode) {
+        String resolvedSportCode = (sportCode != null && !sportCode.isBlank())
+                ? AthleteFieldNormalizer.normalizeSportCode(sportCode)
+                : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
         if ("csv".equalsIgnoreCase(format)) {
-            return generateCsvTemplate();
+            return generateCsvTemplate(resolvedSportCode);
         } else {
-            return generateExcelTemplate();
+            return generateExcelTemplate(resolvedSportCode);
         }
     }
 
@@ -265,7 +288,12 @@ public class BulkImportService {
         }
     }
 
-    private byte[] generateCsvTemplate() {
+    private byte[] generateCsvTemplate(String sportCode) {
+        String sportDisplay = AthleteFieldNormalizer.getSportDisplayName(sportCode);
+        List<String> positions = AthleteFieldNormalizer.getCanonicalPositionsForSport(sportCode);
+        String primaryExample = positions.isEmpty() ? "Delantero Centro" : positions.get(0);
+        String secondaryExample = positions.size() > 1 ? positions.get(1) : "";
+
         try (ByteArrayOutputStream out = new ByteArrayOutputStream();
              OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
              CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder()
@@ -273,7 +301,7 @@ public class BulkImportService {
 
             printer.printRecord(
                     "Juan", "Carlos", "Pérez", "Gómez", "V-31234567", "2010-05-14",
-                    "Masculino", "Delantero Centro", "Extremo Izquierdo", "Derecho",
+                    "Masculino", sportDisplay, primaryExample, secondaryExample, "Derecho",
                     "Venezuela", "165.50", "58.00",
                     "Carlos Pérez", "V-14234567", "tutor.perez@ejemplo.com", "+584121234567"
             );
@@ -284,7 +312,15 @@ public class BulkImportService {
         }
     }
 
-    private byte[] generateExcelTemplate() {
+    private byte[] generateExcelTemplate(String sportCode) {
+        String sportDisplay = AthleteFieldNormalizer.getSportDisplayName(sportCode);
+        List<String> sportPositions = AthleteFieldNormalizer.getCanonicalPositionsForSport(sportCode);
+        List<String> allSportDisplayNames = AthleteFieldNormalizer.CANONICAL_SPORT_CODES.stream()
+                .map(AthleteFieldNormalizer::getSportDisplayName)
+                .toList();
+        String primaryExample = sportPositions.isEmpty() ? "Delantero Centro" : sportPositions.get(0);
+        String secondaryExample = sportPositions.size() > 1 ? sportPositions.get(1) : "";
+
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Atletas y Tutores");
 
@@ -303,7 +339,7 @@ public class BulkImportService {
             Row exampleRow = sheet.createRow(1);
             String[] example = {
                     "Juan", "Carlos", "Pérez", "Gómez", "V-31234567", "2010-05-14",
-                    "Masculino", "Delantero Centro", "Extremo Izquierdo", "Derecho",
+                    "Masculino", sportDisplay, primaryExample, secondaryExample, "Derecho",
                     "Venezuela", "165.50", "58.00",
                     "Carlos Pérez", "V-14234567", "tutor.perez@ejemplo.com", "+584121234567"
             };
@@ -316,13 +352,15 @@ public class BulkImportService {
                     "Fecha de Nacimiento", "Formato AAAA-MM-DD o DD/MM/AAAA. Obligatorio fecha en el pasado (edad formativa entre 4 y 21 años).");
             addDropdownValidation(sheet, 6, AthleteFieldNormalizer.CANONICAL_GENDERS_DISPLAY,
                     "Género", "Selecciona Masculino o Femenino");
-            addDropdownValidation(sheet, 7, AthleteFieldNormalizer.CANONICAL_POSITIONS,
-                    "Posición Principal", "Selecciona una posición oficial de la lista");
-            addDropdownValidation(sheet, 8, AthleteFieldNormalizer.CANONICAL_POSITIONS,
-                    "Posición Secundaria", "Selecciona una posición opcional o deja en blanco");
-            addDropdownValidation(sheet, 9, AthleteFieldNormalizer.CANONICAL_FEET_DISPLAY,
-                    "Pie Dominante", "Selecciona Derecho, Izquierdo o Ambidiestro");
-            addDropdownValidation(sheet, 10, AthleteFieldNormalizer.AUTHORIZED_COUNTRIES,
+            addDropdownValidation(sheet, 7, allSportDisplayNames,
+                    "Deporte", "Selecciona una disciplina deportiva oficial");
+            addDropdownValidation(sheet, 8, sportPositions,
+                    "Posición Principal (" + sportDisplay + ")", "Selecciona una posición oficial de " + sportDisplay);
+            addDropdownValidation(sheet, 9, sportPositions,
+                    "Posición Secundaria (" + sportDisplay + ")", "Selecciona una posición opcional de " + sportDisplay + " o deja en blanco");
+            addDropdownValidation(sheet, 10, AthleteFieldNormalizer.CANONICAL_FEET_DISPLAY,
+                    "Pierna / Perfil Hábil", "Selecciona Derecho, Izquierdo o Ambidiestro");
+            addDropdownValidation(sheet, 11, AthleteFieldNormalizer.AUTHORIZED_COUNTRIES,
                     "Nacionalidad", "Selecciona un país de la lista o escribe el país");
 
             for (int i = 0; i < BulkImportParser.EXPECTED_HEADERS.length; i++) {

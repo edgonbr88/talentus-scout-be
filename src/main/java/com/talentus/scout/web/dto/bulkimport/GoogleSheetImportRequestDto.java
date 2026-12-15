@@ -13,4 +13,6 @@ import lombok.NoArgsConstructor;
 public class GoogleSheetImportRequestDto {
     @NotBlank(message = "El URL o ID de Google Sheets es obligatorio")
     private String sheetUrlOrId;
+
+    private String defaultSportCode;
 }
