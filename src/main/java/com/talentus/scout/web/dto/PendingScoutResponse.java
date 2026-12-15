@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -32,5 +33,7 @@ public class PendingScoutResponse {
     private String linkedinUrl;
     private ScoutVerificationStatus verificationStatus;
     private boolean bulkImportEnabled;
+    private List<String> interestedSportCodes;
+    private List<String> interestedSportNames;
     private Instant createdAt;
 }

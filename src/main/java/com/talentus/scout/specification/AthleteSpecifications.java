@@ -14,6 +14,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -137,11 +138,38 @@ public final class AthleteSpecifications {
         };
     }
 
+    public static Specification<Athlete> withSportCode(String sportCode) {
+        if (sportCode == null || sportCode.isBlank()) {
+            return null;
+        }
+        String normalized = sportCode.trim().toUpperCase(Locale.ROOT);
+        return (root, query, cb) -> cb.equal(cb.upper(root.get("sportCode")), normalized);
+    }
+
+    public static Specification<Athlete> withSportCodes(Collection<String> sportCodes) {
+        if (sportCodes == null || sportCodes.isEmpty()) {
+            return (root, query, cb) -> cb.disjunction();
+        }
+        List<String> normalizedCodes = sportCodes.stream()
+                .filter(c -> c != null && !c.isBlank())
+                .map(c -> c.trim().toUpperCase(Locale.ROOT))
+                .distinct()
+                .toList();
+        if (normalizedCodes.isEmpty()) {
+            return (root, query, cb) -> cb.disjunction();
+        }
+        return (root, query, cb) -> cb.upper(root.get("sportCode")).in(normalizedCodes);
+    }
+
     public static Specification<Athlete> withPrimaryPosition(String primaryPosition) {
+        return withPrimaryPosition(primaryPosition, null);
+    }
+
+    public static Specification<Athlete> withPrimaryPosition(String primaryPosition, String sportCode) {
         if (primaryPosition == null || primaryPosition.isBlank()) {
             return null;
         }
-        List<String> equivalents = AthleteFieldNormalizer.getEquivalentPositionFilterValues(primaryPosition);
+        List<String> equivalents = AthleteFieldNormalizer.getEquivalentPositionFilterValues(primaryPosition, sportCode);
         return (root, query, cb) -> cb.upper(root.get("primaryPosition")).in(equivalents);
     }
 

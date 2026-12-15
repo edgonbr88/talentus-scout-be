@@ -97,6 +97,7 @@ class AuthScoutRegistrationTest {
                         .param("idDocumentType", "V")
                         .param("idDocumentNumber", "12345678")
                         .param("linkedinUrl", "https://linkedin.com/in/mateo-falcon")
+                        .param("interestedSportCodes", "FOOTBALL")
                         .param("acceptTerms", "true"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token").isNotEmpty())
@@ -157,6 +158,7 @@ class AuthScoutRegistrationTest {
                         .param("scoutRole", "Reclutador Internacional")
                         .param("idDocumentType", "V")
                         .param("idDocumentNumber", "12345678")
+                        .param("interestedSportCodes", "FOOTBALL")
                         .param("acceptTerms", "true"))
                 .andExpect(status().isCreated());
 
@@ -173,6 +175,7 @@ class AuthScoutRegistrationTest {
                         .param("scoutRole", "Reclutador Internacional")
                         .param("idDocumentType", "V")
                         .param("idDocumentNumber", "12345678")
+                        .param("interestedSportCodes", "FOOTBALL")
                         .param("acceptTerms", "true"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("CONFLICT"))
@@ -247,6 +250,7 @@ class AuthScoutRegistrationTest {
                         .param("scoutRole", "Ojeador Juvenil")
                         .param("idDocumentType", "V")
                         .param("idDocumentNumber", "12345678")
+                        .param("interestedSportCodes", "FOOTBALL")
                         .param("acceptTerms", "true"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.organizationName").value(club.getName()));
@@ -279,6 +283,7 @@ class AuthScoutRegistrationTest {
                         .param("scoutRole", "Director Deportivo")
                         .param("idDocumentType", "V")
                         .param("idDocumentNumber", "12345678")
+                        .param("interestedSportCodes", "FOOTBALL")
                         .param("acceptTerms", "true"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.organizationName").value(customName));
@@ -308,6 +313,7 @@ class AuthScoutRegistrationTest {
                         .param("scoutRole", "Agente FIFA")
                         .param("idDocumentType", "V")
                         .param("idDocumentNumber", "12345678")
+                        .param("interestedSportCodes", "FOOTBALL")
                         .param("acceptTerms", "true"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.organizationName").value("Agente Independiente"));
@@ -341,6 +347,7 @@ class AuthScoutRegistrationTest {
                         .param("scoutRole", "Scout")
                         .param("idDocumentType", "V")
                         .param("idDocumentNumber", "12345678")
+                        .param("interestedSportCodes", "FOOTBALL")
                         .param("acceptTerms", "false"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("BAD_REQUEST"));

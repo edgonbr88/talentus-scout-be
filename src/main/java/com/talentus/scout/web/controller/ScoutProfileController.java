@@ -14,6 +14,7 @@ import com.talentus.scout.web.dto.publicprofile.PublicBadgeDto;
 import com.talentus.scout.web.dto.scoutnetwork.ScoutNetworkSettingsResponse;
 import com.talentus.scout.web.dto.scoutnetwork.ScoutPhotoResponse;
 import com.talentus.scout.web.dto.scoutnetwork.UpdateScoutNetworkSettingsRequest;
+import com.talentus.scout.web.dto.scoutnetwork.UpdateScoutSportsRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -122,6 +123,17 @@ public class ScoutProfileController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(scoutProfileService.updateNetworkSettings(authentication.getName(), request));
+    }
+
+    @PutMapping("/profile/sports")
+    @PreAuthorize("hasRole('SCOUT') and @scoutSecurity.isVerifiedScout(authentication)")
+    public ResponseEntity<ScoutNetworkSettingsResponse> updateInterestedSports(
+            @Valid @RequestBody UpdateScoutSportsRequest request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                scoutProfileService.updateInterestedSports(authentication.getName(), request.getInterestedSportCodes())
+        );
     }
 
     @PostMapping(value = "/profile/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

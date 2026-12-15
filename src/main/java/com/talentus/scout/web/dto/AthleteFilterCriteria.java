@@ -16,6 +16,7 @@ import java.util.UUID;
 @Builder
 public class AthleteFilterCriteria {
     private String query;
+    private String sportCode;
     private Integer birthYear;
     private Integer birthYearFrom;
     private Integer birthYearTo;

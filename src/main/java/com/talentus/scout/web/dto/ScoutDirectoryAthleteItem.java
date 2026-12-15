@@ -23,6 +23,9 @@ public class ScoutDirectoryAthleteItem {
     private LocalDate birthDate;
     private Integer birthYear;
     private String category;
+    private String sportCode;
+    private String sportName;
+    private String lateralityLabel;
     private String primaryPosition;
     private String secondaryPosition;
     private String preferredFoot;

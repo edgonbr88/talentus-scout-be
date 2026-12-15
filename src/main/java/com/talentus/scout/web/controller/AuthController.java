@@ -268,6 +268,8 @@ public class AuthController {
                 response.setRejectionReason(scout.getRejectionReason());
                 response.setBulkImportEnabled(scout.isBulkImportEnabled());
                 response.setOrganizationName(scout.getOrganizationName());
+                response.setInterestedSportCodes(scout.getInterestedSportCodes());
+                response.setInterestedSportNames(scout.getInterestedSportNames());
             });
         }
 

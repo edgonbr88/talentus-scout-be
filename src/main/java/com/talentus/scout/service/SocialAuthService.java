@@ -3,6 +3,7 @@ package com.talentus.scout.service;
 import com.talentus.scout.config.JwtProperties;
 import com.talentus.scout.config.OAuthProperties;
 import com.talentus.scout.domain.entity.ScoutProfile;
+import com.talentus.scout.domain.entity.Sport;
 import com.talentus.scout.domain.entity.TutorLegalConsent;
 import com.talentus.scout.domain.entity.User;
 import com.talentus.scout.domain.entity.UserSocialIdentity;
@@ -51,6 +52,7 @@ public class SocialAuthService {
     private final JwtProperties jwtProperties;
     private final OAuthProperties oauthProperties;
     private final OAuthTokenVerifierService tokenVerifierService;
+    private final SportCatalogService sportCatalogService;
 
     @Transactional
     public SocialAuthResponse authenticateWithGoogle(SocialAuthRequest request, String ip, String userAgent) {
@@ -85,6 +87,11 @@ public class SocialAuthService {
             throw new IllegalArgumentException("Debe aceptar expresamente los términos de protección legal y salvaguarda del menor.");
         }
 
+        Set<Sport> scoutInterestedSports = null;
+        if (request.getRole() == UserRole.SCOUT) {
+            scoutInterestedSports = sportCatalogService.resolveSportsRequired(request.getInterestedSportCodes());
+        }
+
         user.setRole(request.getRole());
         user.setPhoneNumber(request.getPhoneNumber());
         user.setProfileCompleted(true);
@@ -117,6 +124,7 @@ public class SocialAuthService {
                         .credentialsDocumentUrl("PENDING_UPLOAD")
                         .linkedinUrl(request.getLinkedinUrl())
                         .verificationStatus(ScoutVerificationStatus.PENDING)
+                        .interestedSports(scoutInterestedSports)
                         .build();
                 scoutProfileRepository.save(profile);
             }

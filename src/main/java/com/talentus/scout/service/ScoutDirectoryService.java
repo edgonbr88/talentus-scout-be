@@ -11,8 +11,10 @@ import com.talentus.scout.repository.AthleteRepository;
 import com.talentus.scout.repository.AthleteSubscriptionRepository;
 import com.talentus.scout.repository.AthleteVideoRepository;
 import com.talentus.scout.repository.PaymentInvitationLogRepository;
+import com.talentus.scout.repository.ScoutProfileRepository;
 import com.talentus.scout.security.ScoutSecurity;
 import com.talentus.scout.specification.AthleteSpecifications;
+import com.talentus.scout.util.AthleteFieldNormalizer;
 import com.talentus.scout.web.dto.AthleteFilterCriteria;
 import com.talentus.scout.web.dto.ScoutDirectoryAthleteItem;
 import lombok.RequiredArgsConstructor;
@@ -20,13 +22,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -39,6 +44,8 @@ public class ScoutDirectoryService {
     private final AthleteVideoRepository athleteVideoRepository;
     private final AthleteSubscriptionRepository athleteSubscriptionRepository;
     private final PaymentInvitationLogRepository paymentInvitationLogRepository;
+    private final ScoutProfileRepository scoutProfileRepository;
+    private final SportCatalogService sportCatalogService;
     private final ScoutSecurity scoutSecurity;
 
     @Transactional(readOnly = true)
@@ -91,6 +98,32 @@ public class ScoutDirectoryService {
                     .orElse(publicRadarSpec);
         }
 
+        String requestedSportCode = (criteria != null && criteria.getSportCode() != null && !criteria.getSportCode().isBlank())
+                ? sportCatalogService.validateAndNormalizeActiveSportCode(criteria.getSportCode())
+                : null;
+        String effectivePositionSportCode = requestedSportCode;
+
+        if (isAdmin) {
+            if (requestedSportCode != null) {
+                spec = spec.and(AthleteSpecifications.withSportCode(requestedSportCode));
+            }
+        } else if (authentication != null && authentication.isAuthenticated()) {
+            Set<String> allowedSportCodes = resolveAllowedScoutSportCodes(authentication.getName());
+            if (requestedSportCode != null) {
+                if (!allowedSportCodes.contains(requestedSportCode)) {
+                    throw new AccessDeniedException("No tienes habilitada esta disciplina deportiva en tus deportes de interés.");
+                }
+                spec = spec.and(AthleteSpecifications.withSportCode(requestedSportCode));
+            } else {
+                spec = spec.and(AthleteSpecifications.withSportCodes(allowedSportCodes));
+                if (allowedSportCodes.size() == 1) {
+                    effectivePositionSportCode = allowedSportCodes.iterator().next();
+                }
+            }
+        } else if (requestedSportCode != null) {
+            spec = spec.and(AthleteSpecifications.withSportCode(requestedSportCode));
+        }
+
         if (criteria != null) {
             if (criteria.getQuery() != null && !criteria.getQuery().isBlank()) {
                 spec = spec.and(AthleteSpecifications.withSearchQuery(criteria.getQuery()));
@@ -101,7 +134,7 @@ public class ScoutDirectoryService {
                 spec = spec.and(AthleteSpecifications.withBirthYear(criteria.getBirthYear()));
             }
             if (criteria.getPrimaryPosition() != null && !criteria.getPrimaryPosition().isBlank()) {
-                spec = spec.and(AthleteSpecifications.withPrimaryPosition(criteria.getPrimaryPosition()));
+                spec = spec.and(AthleteSpecifications.withPrimaryPosition(criteria.getPrimaryPosition(), effectivePositionSportCode));
             }
             if (criteria.getPreferredFoot() != null && !criteria.getPreferredFoot().isBlank()) {
                 spec = spec.and(AthleteSpecifications.withPreferredFoot(criteria.getPreferredFoot()));
@@ -195,6 +228,10 @@ public class ScoutDirectoryService {
             }
         }
 
+        String resolvedSportCode = (athlete.getSportCode() != null && !athlete.getSportCode().isBlank())
+                ? athlete.getSportCode()
+                : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
+
         return ScoutDirectoryAthleteItem.builder()
                 .id(athlete.getId())
                 .firstName(athlete.getFirstName())
@@ -202,6 +239,9 @@ public class ScoutDirectoryService {
                 .birthDate(athlete.getBirthDate())
                 .birthYear(birthYear)
                 .category(category)
+                .sportCode(resolvedSportCode)
+                .sportName(AthleteFieldNormalizer.getSportDisplayName(resolvedSportCode))
+                .lateralityLabel(AthleteFieldNormalizer.getLateralityLabel(resolvedSportCode))
                 .primaryPosition(athlete.getPrimaryPosition())
                 .secondaryPosition(athlete.getSecondaryPosition())
                 .preferredFoot(athlete.getPreferredFoot())
@@ -231,6 +271,18 @@ public class ScoutDirectoryService {
                 .lastPaymentInvitationSentAt(lastInviteSentAt)
                 .lastPaymentInvitationCode(lastInviteCode)
                 .build();
+    }
+
+    private Set<String> resolveAllowedScoutSportCodes(String scoutEmail) {
+        return scoutProfileRepository.findByUserEmail(scoutEmail)
+                .map(profile -> {
+                    List<String> codes = profile.getInterestedSportCodes();
+                    if (codes == null || codes.isEmpty()) {
+                        return Set.of(AthleteFieldNormalizer.DEFAULT_SPORT_CODE);
+                    }
+                    return (Set<String>) new LinkedHashSet<>(codes);
+                })
+                .orElseGet(() -> Set.of(AthleteFieldNormalizer.DEFAULT_SPORT_CODE));
     }
 
     private String resolveCategory(int birthYear) {

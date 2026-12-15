@@ -9,6 +9,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -32,4 +33,6 @@ public class UserProfileResponse {
     private String country;
     private String state;
     private String address;
+    private List<String> interestedSportCodes;
+    private List<String> interestedSportNames;
 }
