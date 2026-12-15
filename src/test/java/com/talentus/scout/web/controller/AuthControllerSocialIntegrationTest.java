@@ -20,6 +20,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -204,6 +206,7 @@ class AuthControllerSocialIntegrationTest {
                 .phoneNumber("+584149998877")
                 .organizationName("Academia Test")
                 .scoutRole("Scout Juvenil")
+                .interestedSportCodes(List.of("FOOTBALL"))
                 .build();
 
         String completeBody = mockMvc.perform(post("/api/v1/auth/social/complete-profile")

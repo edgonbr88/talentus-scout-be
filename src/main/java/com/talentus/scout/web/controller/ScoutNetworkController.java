@@ -32,6 +32,7 @@ public class ScoutNetworkController {
             @RequestParam(required = false) UUID clubId,
             @RequestParam(required = false) String organizationName,
             @RequestParam(required = false) String country,
+            @RequestParam(required = false) String sportCode,
             @RequestParam(required = false, defaultValue = "false") boolean sameClubOnly,
             @RequestParam(required = false, defaultValue = "false") boolean includeSelf,
             @PageableDefault(page = 0, size = 12, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
@@ -43,6 +44,7 @@ public class ScoutNetworkController {
                 clubId,
                 organizationName,
                 country,
+                sportCode,
                 sameClubOnly,
                 includeSelf,
                 pageable

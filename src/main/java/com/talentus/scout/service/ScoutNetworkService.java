@@ -51,6 +51,7 @@ public class ScoutNetworkService {
     private final UserRepository userRepository;
     private final ClubOrganizationRepository clubOrganizationRepository;
     private final ScoutNetworkContactLogRepository contactLogRepository;
+    private final SportCatalogService sportCatalogService;
 
     @Transactional(readOnly = true)
     public Page<ScoutNetworkItemResponse> searchNetwork(
@@ -59,6 +60,21 @@ public class ScoutNetworkService {
             UUID clubId,
             String organizationName,
             String country,
+            boolean sameClubOnly,
+            boolean includeSelf,
+            Pageable pageable
+    ) {
+        return searchNetwork(viewerEmail, query, clubId, organizationName, country, null, sameClubOnly, includeSelf, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ScoutNetworkItemResponse> searchNetwork(
+            String viewerEmail,
+            String query,
+            UUID clubId,
+            String organizationName,
+            String country,
+            String sportCode,
             boolean sameClubOnly,
             boolean includeSelf,
             Pageable pageable
@@ -106,6 +122,11 @@ public class ScoutNetworkService {
         if (country != null && !country.isBlank()) {
             Set<String> matchingClubNamesLower = findClubNamesLowerForCountry(clubsByLowerName.values(), country);
             spec = spec.and(ScoutProfileSpecifications.withCountryMatch(country, matchingClubNamesLower));
+        }
+
+        if (sportCode != null && !sportCode.isBlank() && !"ALL".equalsIgnoreCase(sportCode.trim())) {
+            String resolvedSportCode = sportCatalogService.validateAndNormalizeActiveSportCode(sportCode);
+            spec = spec.and(ScoutProfileSpecifications.withInterestedSportCode(resolvedSportCode));
         }
 
         Page<ScoutProfile> page = scoutProfileRepository.findAll(spec, pageable);
@@ -292,6 +313,8 @@ public class ScoutNetworkService {
                 .sameClubAsViewer(sameClub)
                 .whatsappAvailable(whatsappAvailable)
                 .emailAvailable(emailAvailable)
+                .interestedSportCodes(profile.getInterestedSportCodes())
+                .interestedSportNames(profile.getInterestedSportNames())
                 .createdAt(profile.getCreatedAt())
                 .build();
     }

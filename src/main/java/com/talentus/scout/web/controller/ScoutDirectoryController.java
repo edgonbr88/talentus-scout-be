@@ -40,6 +40,7 @@ public class ScoutDirectoryController {
     @PreAuthorize("hasAnyRole('SCOUT', 'ADMIN') and @scoutSecurity.isVerifiedScout(authentication)")
     public ResponseEntity<Page<ScoutDirectoryAthleteItem>> getScoutDirectory(
             @RequestParam(required = false) String query,
+            @RequestParam(required = false) String sportCode,
             @RequestParam(required = false) Integer birthYear,
             @RequestParam(required = false) Integer birthYearFrom,
             @RequestParam(required = false) Integer birthYearTo,
@@ -59,6 +60,7 @@ public class ScoutDirectoryController {
     ) {
         AthleteFilterCriteria criteria = AthleteFilterCriteria.builder()
                 .query(query)
+                .sportCode(sportCode)
                 .birthYear(birthYear)
                 .birthYearFrom(birthYearFrom)
                 .birthYearTo(birthYearTo)

@@ -1,6 +1,7 @@
 package com.talentus.scout.service;
 
 import com.talentus.scout.domain.entity.ScoutProfile;
+import com.talentus.scout.domain.entity.Sport;
 import com.talentus.scout.domain.entity.User;
 import com.talentus.scout.exception.ResourceNotFoundException;
 import com.talentus.scout.repository.ScoutProfileRepository;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -32,6 +34,7 @@ public class ScoutProfileService {
     private final ScoutProfileRepository scoutProfileRepository;
     private final UserRepository userRepository;
     private final FileStorageService fileStorageService;
+    private final SportCatalogService sportCatalogService;
 
     @Transactional(readOnly = true)
     public ScoutNetworkSettingsResponse getNetworkSettings(String scoutEmail) {
@@ -73,8 +76,21 @@ public class ScoutProfileService {
             String trimmedState = request.getState().trim();
             user.setState(trimmedState.isEmpty() ? null : trimmedState);
         }
+        if (request.getInterestedSportCodes() != null) {
+            Set<Sport> resolvedSports = sportCatalogService.resolveSportsRequired(request.getInterestedSportCodes());
+            profile.setInterestedSports(resolvedSports);
+        }
 
         userRepository.save(user);
+        ScoutProfile saved = scoutProfileRepository.save(profile);
+        return mapToSettingsResponse(saved);
+    }
+
+    @Transactional
+    public ScoutNetworkSettingsResponse updateInterestedSports(String scoutEmail, List<String> interestedSportCodes) {
+        ScoutProfile profile = findScoutProfileByEmail(scoutEmail);
+        Set<Sport> resolvedSports = sportCatalogService.resolveSportsRequired(interestedSportCodes);
+        profile.setInterestedSports(resolvedSports);
         ScoutProfile saved = scoutProfileRepository.save(profile);
         return mapToSettingsResponse(saved);
     }
@@ -154,6 +170,8 @@ public class ScoutProfileService {
                 .showInNetwork(profile.isShowInNetwork())
                 .showWhatsappInNetwork(profile.isShowWhatsappInNetwork())
                 .showEmailInNetwork(profile.isShowEmailInNetwork())
+                .interestedSportCodes(profile.getInterestedSportCodes())
+                .interestedSportNames(profile.getInterestedSportNames())
                 .build();
     }
 

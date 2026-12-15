@@ -12,6 +12,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -82,4 +84,6 @@ public class RegisterScoutRequest {
     @NotNull(message = "La aceptación de los términos y condiciones es obligatoria")
     @jakarta.validation.constraints.AssertTrue(message = "Debe aceptar obligatoriamente los Términos y Condiciones para Scouts y la cláusula de difusión institucional")
     private Boolean acceptTerms;
+
+    private List<String> interestedSportCodes;
 }

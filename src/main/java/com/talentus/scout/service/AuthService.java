@@ -35,6 +35,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.temporal.ChronoUnit;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -233,6 +234,9 @@ public class AuthService {
             throw new EmailAlreadyExistsException("El correo ya se encuentra registrado: " + request.getEmail());
         }
 
+        // Validación obligatoria de al menos 1 deporte de interés para el scout (TS-96)
+        Set<Sport> interestedSports = sportCatalogService.resolveSportsRequired(request.getInterestedSportCodes());
+
         User user = User.builder()
                 .email(request.getEmail())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
@@ -289,6 +293,7 @@ public class AuthService {
                 .termsAcceptedAt(Instant.now())
                 .termsIpAddress(clientIp)
                 .termsUserAgent(userAgent)
+                .interestedSports(interestedSports)
                 .build();
         ScoutProfile savedProfile = scoutProfileRepository.save(profile);
         adminNotificationService.notifyNewScoutRegistered(savedProfile);

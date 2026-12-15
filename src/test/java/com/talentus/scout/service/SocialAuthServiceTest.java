@@ -42,6 +42,7 @@ class SocialAuthServiceTest {
     private JwtProperties jwtProperties;
     private OAuthProperties oauthProperties;
     private OAuthTokenVerifierService tokenVerifierService;
+    private SportCatalogService sportCatalogService;
 
     private SocialAuthService socialAuthService;
 
@@ -56,6 +57,7 @@ class SocialAuthServiceTest {
         jwtProperties = mock(JwtProperties.class);
         oauthProperties = new OAuthProperties();
         tokenVerifierService = mock(OAuthTokenVerifierService.class);
+        sportCatalogService = mock(SportCatalogService.class);
 
         when(jwtProperties.getExpirationTime()).thenReturn(86400000L);
         when(jwtService.generateToken(any())).thenReturn("mock-jwt-token-xyz");
@@ -70,7 +72,8 @@ class SocialAuthServiceTest {
                 jwtService,
                 jwtProperties,
                 oauthProperties,
-                tokenVerifierService
+                tokenVerifierService,
+                sportCatalogService
         );
     }
 

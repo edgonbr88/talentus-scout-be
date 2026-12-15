@@ -7,6 +7,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -25,4 +27,6 @@ public class UpdateScoutNetworkSettingsRequest {
 
     @Size(max = 100, message = "El estado/región no puede exceder 100 caracteres")
     private String state;
+
+    private List<String> interestedSportCodes;
 }

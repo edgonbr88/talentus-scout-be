@@ -6,6 +6,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -21,4 +23,6 @@ public class ScoutNetworkSettingsResponse {
     private boolean showInNetwork;
     private boolean showWhatsappInNetwork;
     private boolean showEmailInNetwork;
+    private List<String> interestedSportCodes;
+    private List<String> interestedSportNames;
 }

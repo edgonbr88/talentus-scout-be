@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import lombok.*;
 
+import java.util.List;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -25,4 +27,5 @@ public class CompleteProfileRequest {
     private String organizationName;
     private String scoutRole;
     private String linkedinUrl;
+    private List<String> interestedSportCodes;
 }

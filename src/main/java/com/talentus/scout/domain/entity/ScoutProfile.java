@@ -12,7 +12,9 @@ import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -100,13 +102,33 @@ public class ScoutProfile {
     private boolean bulkImportEnabled = false;
 
     @Builder.Default
-    @ManyToMany(fetch = FetchType.LAZY)
+    @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "scout_profile_sports",
             joinColumns = @JoinColumn(name = "scout_profile_id"),
             inverseJoinColumns = @JoinColumn(name = "sport_code")
     )
     private Set<Sport> interestedSports = new LinkedHashSet<>();
+
+    public List<String> getInterestedSportCodes() {
+        if (interestedSports == null || interestedSports.isEmpty()) {
+            return List.of();
+        }
+        return interestedSports.stream()
+                .sorted(Comparator.comparingInt(Sport::getDisplayOrder).thenComparing(Sport::getCode))
+                .map(Sport::getCode)
+                .toList();
+    }
+
+    public List<String> getInterestedSportNames() {
+        if (interestedSports == null || interestedSports.isEmpty()) {
+            return List.of();
+        }
+        return interestedSports.stream()
+                .sorted(Comparator.comparingInt(Sport::getDisplayOrder).thenComparing(Sport::getCode))
+                .map(Sport::getName)
+                .toList();
+    }
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewed_by_admin_id")

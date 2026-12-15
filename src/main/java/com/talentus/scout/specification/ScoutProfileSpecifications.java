@@ -1,6 +1,7 @@
 package com.talentus.scout.specification;
 
 import com.talentus.scout.domain.entity.ScoutProfile;
+import com.talentus.scout.domain.entity.Sport;
 import com.talentus.scout.domain.entity.User;
 import com.talentus.scout.domain.enums.AccountStatus;
 import com.talentus.scout.domain.enums.ScoutVerificationStatus;
@@ -83,6 +84,20 @@ public final class ScoutProfileSpecifications {
                 return cb.or(userCountryMatch, fallbackClubMatch);
             }
             return userCountryMatch;
+        };
+    }
+
+    public static Specification<ScoutProfile> withInterestedSportCode(String sportCode) {
+        if (sportCode == null || sportCode.isBlank() || "ALL".equalsIgnoreCase(sportCode.trim())) {
+            return null;
+        }
+        String normalized = sportCode.trim().toUpperCase(Locale.ROOT);
+        return (root, query, cb) -> {
+            Join<ScoutProfile, Sport> sportsJoin = root.join("interestedSports");
+            if (query != null) {
+                query.distinct(true);
+            }
+            return cb.equal(cb.upper(sportsJoin.get("code")), normalized);
         };
     }
 }

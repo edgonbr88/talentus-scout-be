@@ -78,6 +78,8 @@ public class AdminScoutService {
                             .linkedinUrl(profile.getLinkedinUrl())
                             .verificationStatus(profile.getVerificationStatus())
                             .bulkImportEnabled(profile.isBulkImportEnabled())
+                            .interestedSportCodes(profile.getInterestedSportCodes())
+                            .interestedSportNames(profile.getInterestedSportNames())
                             .createdAt(profile.getCreatedAt())
                             .build();
                 });
@@ -156,6 +158,8 @@ public class AdminScoutService {
                         .scoutRole(profile.getScoutRole())
                         .verificationStatus(profile.getVerificationStatus())
                         .bulkImportEnabled(profile.isBulkImportEnabled())
+                        .interestedSportCodes(profile.getInterestedSportCodes())
+                        .interestedSportNames(profile.getInterestedSportNames())
                         .createdAt(profile.getCreatedAt())
                         .build());
     }
@@ -181,6 +185,8 @@ public class AdminScoutService {
                 .scoutRole(profile.getScoutRole())
                 .verificationStatus(profile.getVerificationStatus())
                 .bulkImportEnabled(profile.isBulkImportEnabled())
+                .interestedSportCodes(profile.getInterestedSportCodes())
+                .interestedSportNames(profile.getInterestedSportNames())
                 .createdAt(profile.getCreatedAt())
                 .build();
     }
