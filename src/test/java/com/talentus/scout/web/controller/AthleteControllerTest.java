@@ -93,7 +93,7 @@ class AthleteControllerTest {
                 .andExpect(jsonPath("$.fullName").value("Gabriel Perez-" + suffix))
                 .andExpect(jsonPath("$.slug").value("gabriel-perez-" + suffix))
                 .andExpect(jsonPath("$.age").value(16))
-                .andExpect(jsonPath("$.primaryPosition").value("DELANTERO_CENTRO"))
+                .andExpect(jsonPath("$.primaryPosition").value("Delantero Centro"))
                 .andExpect(jsonPath("$.heightCm").value(174.50));
     }
 
@@ -211,7 +211,7 @@ class AthleteControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updatePayload))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.primaryPosition").value("PORTERO"));
+                .andExpect(jsonPath("$.primaryPosition").value("Portero"));
     }
 
     @Test

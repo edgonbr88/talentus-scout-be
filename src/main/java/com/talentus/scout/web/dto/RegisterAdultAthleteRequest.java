@@ -65,6 +65,9 @@ public class RegisterAdultAthleteRequest {
     private Boolean acceptInstitutionalDiffusion;
 
     // Ficha Deportiva Inicial
+    @Size(max = 30)
+    private String sportCode;
+
     @NotBlank(message = "La posición principal es obligatoria")
     private String primaryPosition;
 

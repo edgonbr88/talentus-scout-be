@@ -30,6 +30,9 @@ public class AthleteResponse {
     private LocalDate birthDate;
     private int age;
     private String gender;
+    private String sportCode;
+    private String sportName;
+    private String lateralityLabel;
     private String primaryPosition;
     private String secondaryPosition;
     private String preferredFoot;
@@ -76,6 +79,12 @@ public class AthleteResponse {
                 this.age = AthleteFieldNormalizer.calculateSafeAge(athlete.getBirthDate());
             }
             this.gender = athlete.getGender();
+            String resolvedSport = (athlete.getSportCode() != null && !athlete.getSportCode().isBlank())
+                    ? athlete.getSportCode()
+                    : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
+            this.sportCode = resolvedSport;
+            this.sportName = AthleteFieldNormalizer.getSportDisplayName(resolvedSport);
+            this.lateralityLabel = AthleteFieldNormalizer.getLateralityLabel(resolvedSport);
             this.primaryPosition = athlete.getPrimaryPosition();
             this.secondaryPosition = athlete.getSecondaryPosition();
             this.preferredFoot = athlete.getPreferredFoot();

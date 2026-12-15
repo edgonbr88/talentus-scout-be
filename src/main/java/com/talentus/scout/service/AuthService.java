@@ -6,6 +6,7 @@ import com.talentus.scout.domain.entity.AthleteLegalConsent;
 import com.talentus.scout.domain.entity.ClubOrganization;
 import com.talentus.scout.domain.entity.EmailVerificationToken;
 import com.talentus.scout.domain.entity.ScoutProfile;
+import com.talentus.scout.domain.entity.Sport;
 import com.talentus.scout.domain.entity.TutorLegalConsent;
 import com.talentus.scout.domain.entity.User;
 import com.talentus.scout.domain.enums.AccountStatus;
@@ -23,6 +24,7 @@ import com.talentus.scout.repository.UserRepository;
 import com.talentus.scout.security.JwtService;
 import com.talentus.scout.service.mail.EmailService;
 import com.talentus.scout.service.storage.FileStorageService;
+import com.talentus.scout.util.AthleteFieldNormalizer;
 import com.talentus.scout.web.dto.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -52,6 +54,7 @@ public class AuthService {
     private final AthleteRepository athleteRepository;
     private final AthleteLegalConsentRepository athleteLegalConsentRepository;
     private final SlugService slugService;
+    private final SportCatalogService sportCatalogService;
 
     @Value("${talentus.frontend.base-url:http://localhost:4200}")
     private String frontendBaseUrl;
@@ -70,7 +73,8 @@ public class AuthService {
             AdminNotificationService adminNotificationService,
             AthleteRepository athleteRepository,
             AthleteLegalConsentRepository athleteLegalConsentRepository,
-            SlugService slugService
+            SlugService slugService,
+            SportCatalogService sportCatalogService
     ) {
         this.userRepository = userRepository;
         this.tutorLegalConsentRepository = tutorLegalConsentRepository;
@@ -86,6 +90,7 @@ public class AuthService {
         this.athleteRepository = athleteRepository;
         this.athleteLegalConsentRepository = athleteLegalConsentRepository;
         this.slugService = slugService;
+        this.sportCatalogService = sportCatalogService;
     }
 
     @Transactional
@@ -321,6 +326,18 @@ public class AuthService {
             throw new EmailAlreadyExistsException("El correo ya se encuentra registrado: " + request.getEmail());
         }
 
+        // Validación de disciplina deportiva y posiciones oficiales de dicha disciplina (TS-95)
+        Sport resolvedSport = sportCatalogService.resolveSportOrDefault(request.getSportCode());
+        String normalizedPrimaryPosition = AthleteFieldNormalizer.normalizePosition(
+                request.getPrimaryPosition(), resolvedSport.getCode(), true
+        );
+        if (normalizedPrimaryPosition == null) {
+            throw new IllegalArgumentException("La posición principal es obligatoria");
+        }
+        String normalizedSecondaryPosition = (request.getSecondaryPosition() != null && !request.getSecondaryPosition().isBlank())
+                ? AthleteFieldNormalizer.normalizePosition(request.getSecondaryPosition(), resolvedSport.getCode(), false)
+                : null;
+
         String storedDocUrl = null;
         if (request.getIdDocumentFile() != null && !request.getIdDocumentFile().isEmpty()) {
             storedDocUrl = fileStorageService.storeFile(request.getIdDocumentFile(), "identity-documents/athletes");
@@ -368,8 +385,9 @@ public class AuthService {
                 .lastName(lastName)
                 .birthDate(request.getBirthDate())
                 .gender(request.getGender() != null && !request.getGender().isBlank() ? request.getGender() : "MALE")
-                .primaryPosition(request.getPrimaryPosition())
-                .secondaryPosition(request.getSecondaryPosition())
+                .sportCode(resolvedSport.getCode())
+                .primaryPosition(normalizedPrimaryPosition)
+                .secondaryPosition(normalizedSecondaryPosition)
                 .preferredFoot(request.getPreferredFoot())
                 .nationality(request.getNationality() != null && !request.getNationality().isBlank() ? request.getNationality() : "Venezolana")
                 .heightCm(request.getHeightCm())

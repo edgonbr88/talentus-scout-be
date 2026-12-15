@@ -17,6 +17,9 @@ import java.util.UUID;
 @Builder
 public class UpdateAthleteRequest {
 
+    @Size(max = 30)
+    private String sportCode;
+
     @Size(max = 50)
     private String primaryPosition;
 
