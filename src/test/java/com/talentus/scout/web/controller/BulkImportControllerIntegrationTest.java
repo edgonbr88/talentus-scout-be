@@ -7,6 +7,7 @@ import com.talentus.scout.domain.enums.ScoutVerificationStatus;
 import com.talentus.scout.domain.enums.UserRole;
 import com.talentus.scout.repository.*;
 import com.talentus.scout.security.JwtService;
+import com.talentus.scout.service.bulkimport.BulkImportParser;
 import com.talentus.scout.service.mail.EmailService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -157,8 +158,8 @@ class BulkImportControllerIntegrationTest {
                 eq(createdTutorEmail), anyString(), anyString(), anyString(), anyString(), anyString()
         );
 
-        String csv = String.join(",", com.talentus.scout.service.bulkimport.BulkImportParser.EXPECTED_HEADERS) + "\n"
-                + "Mateo,,Rojas,,V-99112233,2011-08-14,Masculino,mediocampista central,,derecho,Venezuela,168,58,Carlos Rojas,V-12345678," + createdTutorEmail + ",+584140001122\n";
+        String csv = String.join(",", BulkImportParser.EXPECTED_HEADERS) + "\n"
+                + "Mateo,,Rojas,,V-99112233,2011-08-14,Masculino,Fútbol,mediocampista central,,derecho,Venezuela,168,58,Carlos Rojas,V-12345678," + createdTutorEmail + ",+584140001122\n";
 
         MockMultipartFile file = new MockMultipartFile(
                 "file",

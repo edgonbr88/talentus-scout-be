@@ -108,6 +108,27 @@ public class BulkImportProcessor {
                     continue;
                 }
 
+                // 1.2 Validación defensiva de coherencia (Deporte, Posición Principal, Posición Secundaria)
+                try {
+                    String resolvedSport = (row.getSportCode() != null && !row.getSportCode().isBlank())
+                            ? AthleteFieldNormalizer.normalizeSportCode(row.getSportCode())
+                            : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
+                    row.setSportCode(resolvedSport);
+                    row.setPosicionPrincipal(normalizePositionOrThrow(row.getPosicionPrincipal(), resolvedSport, true, row.getRowNumber()));
+                    if (row.getPosicionSecundaria() != null && !row.getPosicionSecundaria().isBlank()) {
+                        row.setPosicionSecundaria(normalizePositionOrThrow(row.getPosicionSecundaria(), resolvedSport, false, row.getRowNumber()));
+                    }
+                } catch (IllegalArgumentException ex) {
+                    warnings.add(BulkImportRowErrorDto.builder()
+                            .rowNumber(row.getRowNumber())
+                            .athleteName(row.getPrimerNombre() + " " + row.getPrimerApellido())
+                            .reason(ex.getMessage())
+                            .actionTaken("FILA_OMITIDA")
+                            .build());
+                    job.setFailedRows(job.getFailedRows() + 1);
+                    continue;
+                }
+
                 // 2. Control de duplicados de atleta
                 if (isDuplicateAthleteDocument(row.getCedulaIdentidadAtleta())) {
                     warnings.add(BulkImportRowErrorDto.builder()
@@ -271,10 +292,23 @@ public class BulkImportProcessor {
         return rawToken;
     }
 
+    private String normalizePositionOrThrow(String rawPosition, String sportCode, boolean required, int rowNumber) {
+        try {
+            return AthleteFieldNormalizer.normalizePosition(rawPosition, sportCode, required);
+        } catch (IllegalArgumentException ex) {
+            String sportName = AthleteFieldNormalizer.getSportDisplayName(sportCode);
+            throw new IllegalArgumentException(
+                    "Fila " + rowNumber + ": la posición '" + rawPosition + "' no es válida para " + sportName);
+        }
+    }
+
     private Athlete createAndSaveAthlete(BulkImportRowDto row, User tutor, ClubOrganization resolvedClub) {
         String firstName = joinNames(row.getPrimerNombre(), row.getSegundoNombre());
         String lastName = joinNames(row.getPrimerApellido(), row.getSegundoApellido());
         String slug = slugService.generateUniqueSlug(firstName, lastName);
+        String resolvedSportCode = (row.getSportCode() != null && !row.getSportCode().isBlank())
+                ? AthleteFieldNormalizer.normalizeSportCode(row.getSportCode())
+                : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
 
         Athlete athlete = Athlete.builder()
                 .tutor(tutor)
@@ -282,6 +316,7 @@ public class BulkImportProcessor {
                 .lastName(lastName)
                 .birthDate(row.getFechaNacimiento())
                 .gender(row.getGenero() != null ? row.getGenero() : "MALE")
+                .sportCode(resolvedSportCode)
                 .primaryPosition(row.getPosicionPrincipal())
                 .secondaryPosition(row.getPosicionSecundaria())
                 .preferredFoot(row.getPieDominante() != null ? row.getPieDominante() : "DERECHO")

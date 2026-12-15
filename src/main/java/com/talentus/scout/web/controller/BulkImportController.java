@@ -36,10 +36,11 @@ public class BulkImportController {
     @PreAuthorize("hasAnyRole('SCOUT', 'VERIFIER_ORG')")
     public ResponseEntity<BulkImportJobResponseDto> uploadFile(
             @RequestParam("file") MultipartFile file,
+            @RequestParam(name = "sportCode", required = false) String sportCode,
             Authentication authentication
     ) {
         User scout = getScoutUser(authentication);
-        BulkImportJobResponseDto response = bulkImportService.startFileUploadJob(scout.getId(), file);
+        BulkImportJobResponseDto response = bulkImportService.startFileUploadJob(scout.getId(), file, sportCode);
         return ResponseEntity.accepted().body(response);
     }
 
@@ -50,7 +51,8 @@ public class BulkImportController {
             Authentication authentication
     ) {
         User scout = getScoutUser(authentication);
-        BulkImportJobResponseDto response = bulkImportService.startGoogleSheetJob(scout.getId(), request.getSheetUrlOrId());
+        BulkImportJobResponseDto response = bulkImportService.startGoogleSheetJob(
+                scout.getId(), request.getSheetUrlOrId(), request.getDefaultSportCode());
         return ResponseEntity.accepted().body(response);
     }
 
@@ -86,10 +88,14 @@ public class BulkImportController {
 
     @GetMapping("/template")
     public ResponseEntity<byte[]> downloadTemplate(
-            @RequestParam(name = "format", defaultValue = "xlsx") String format
+            @RequestParam(name = "format", defaultValue = "xlsx") String format,
+            @RequestParam(name = "sportCode", required = false) String sportCode
     ) {
-        byte[] content = bulkImportService.downloadTemplate(format);
-        String filename = "plantilla_carga_atletas." + ("csv".equalsIgnoreCase(format) ? "csv" : "xlsx");
+        byte[] content = bulkImportService.downloadTemplate(format, sportCode);
+        String suffix = (sportCode != null && !sportCode.isBlank())
+                ? "_" + sportCode.trim().toLowerCase()
+                : "";
+        String filename = "plantilla_carga_atletas" + suffix + "." + ("csv".equalsIgnoreCase(format) ? "csv" : "xlsx");
         MediaType mediaType = "csv".equalsIgnoreCase(format)
                 ? MediaType.parseMediaType("text/csv")
                 : MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

@@ -294,4 +294,66 @@ class BulkImportProcessorTest {
         assertTrue(sent.getHtml().contains("Edelwis Púa"));
         assertTrue(sent.getHtml().contains("Mateo Púa"));
     }
+
+    @Test
+    void testProcessImportJobMultiSportPersistsSportCodeAndSkipsIncompatiblePosition() {
+        UUID jobId = UUID.randomUUID();
+        User scout = User.builder().id(UUID.randomUUID()).email("scout@multi.com").fullName("Scout Multi").build();
+        BulkImportJob job = BulkImportJob.builder()
+                .id(jobId)
+                .scout(scout)
+                .organizationName("Club Polideportivo")
+                .sourceType(BulkImportSourceType.FILE_EXCEL)
+                .status(BulkImportStatus.PENDING)
+                .build();
+
+        when(jobRepository.findById(jobId)).thenReturn(Optional.of(job));
+        when(jobRepository.save(any(BulkImportJob.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(UUID.randomUUID());
+            return u;
+        });
+
+        BulkImportRowDto baseballRow = BulkImportRowDto.builder()
+                .rowNumber(2)
+                .primerNombre("Miguel")
+                .primerApellido("Cabrera")
+                .fechaNacimiento(LocalDate.of(2010, 4, 18))
+                .genero("MALE")
+                .sportCode("BASEBALL")
+                .posicionPrincipal("Lanzador (Pitcher)")
+                .pieDominante("DERECHO")
+                .nacionalidad("Venezuela")
+                .nombreCompletoTutor("Tutor Beisbol")
+                .correoTutor("beisbol@ejemplo.com")
+                .build();
+
+        BulkImportRowDto incompatibleRow = BulkImportRowDto.builder()
+                .rowNumber(3)
+                .primerNombre("Error")
+                .primerApellido("Posicion")
+                .fechaNacimiento(LocalDate.of(2011, 5, 12))
+                .genero("MALE")
+                .sportCode("FOOTBALL")
+                .posicionPrincipal("Líbero")
+                .pieDominante("DERECHO")
+                .nacionalidad("Venezuela")
+                .nombreCompletoTutor("Tutor Err")
+                .correoTutor("err@ejemplo.com")
+                .build();
+
+        processor.processImportJob(jobId, List.of(baseballRow, incompatibleRow));
+
+        ArgumentCaptor<Athlete> captor = ArgumentCaptor.forClass(Athlete.class);
+        verify(athleteRepository, times(1)).save(captor.capture());
+        assertEquals("BASEBALL", captor.getValue().getSportCode());
+        assertEquals("Lanzador (Pitcher)", captor.getValue().getPrimaryPosition());
+
+        assertEquals(BulkImportStatus.COMPLETED, job.getStatus());
+        assertEquals(1, job.getSuccessfulRows());
+        assertEquals(1, job.getFailedRows());
+        assertTrue(job.getErrorReportJson().contains("Fila 3: la posición 'Líbero' no es válida para Fútbol"));
+    }
 }

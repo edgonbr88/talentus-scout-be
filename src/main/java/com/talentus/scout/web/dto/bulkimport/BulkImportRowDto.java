@@ -21,6 +21,7 @@ public class BulkImportRowDto {
     private String cedulaIdentidadAtleta;
     private LocalDate fechaNacimiento;
     private String genero;
+    private String sportCode;
     private String posicionPrincipal;
     private String posicionSecundaria;
     private String pieDominante;

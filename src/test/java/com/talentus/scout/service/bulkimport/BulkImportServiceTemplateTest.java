@@ -48,18 +48,47 @@ class BulkImportServiceTemplateTest {
         try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(xlsxBytes))) {
             Sheet sheet = wb.getSheetAt(0);
             List<? extends DataValidation> validations = sheet.getDataValidations();
-            assertEquals(6, validations.size(), "Debe incluir 6 validaciones de datos (fecha_nacimiento prompt y 5 listas desplegables)");
+            assertEquals(7, validations.size(), "Debe incluir 7 validaciones de datos (fecha_nacimiento prompt y 6 listas desplegables)");
+            assertEquals("deporte", sheet.getRow(0).getCell(7).getStringCellValue());
+            assertEquals("pierna_o_perfil_habil", sheet.getRow(0).getCell(10).getStringCellValue());
         }
 
         List<BulkImportRowDto> parsed = parser.parseExcel(new ByteArrayInputStream(xlsxBytes));
         assertEquals(1, parsed.size());
         BulkImportRowDto example = parsed.get(0);
         assertNull(example.getValidationError());
+        assertEquals("FOOTBALL", example.getSportCode());
         assertEquals("MALE", example.getGenero());
-        assertEquals("Delantero Centro", example.getPosicionPrincipal());
-        assertEquals("Extremo Izquierdo", example.getPosicionSecundaria());
+        assertEquals("Portero", example.getPosicionPrincipal());
+        assertEquals("Defensa Central", example.getPosicionSecundaria());
         assertEquals("DERECHO", example.getPieDominante());
         assertEquals("Venezuela", example.getNacionalidad());
+    }
+
+    @Test
+    void testExcelTemplateForBaseballAndVolleyballContainsSportSpecificDropdowns() throws Exception {
+        byte[] baseballBytes = service.downloadTemplate("xlsx", "BASEBALL");
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(baseballBytes))) {
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals("Béisbol", sheet.getRow(1).getCell(7).getStringCellValue());
+            assertEquals("Lanzador (Pitcher)", sheet.getRow(1).getCell(8).getStringCellValue());
+            boolean hasBaseballPositions = sheet.getDataValidations().stream()
+                    .anyMatch(v -> v.getValidationConstraint().getExplicitListValues() != null
+                            && List.of(v.getValidationConstraint().getExplicitListValues()).contains("Campocorto (Shortstop)"));
+            assertTrue(hasBaseballPositions, "La plantilla de Béisbol debe incluir sus posiciones oficiales en DataValidation");
+        }
+
+        List<BulkImportRowDto> parsedBaseball = parser.parseExcel(new ByteArrayInputStream(baseballBytes));
+        assertEquals(1, parsedBaseball.size());
+        assertNull(parsedBaseball.get(0).getValidationError());
+        assertEquals("BASEBALL", parsedBaseball.get(0).getSportCode());
+
+        byte[] volleyBytes = service.downloadTemplate("xlsx", "VOLLEYBALL");
+        List<BulkImportRowDto> parsedVolley = parser.parseExcel(new ByteArrayInputStream(volleyBytes));
+        assertEquals(1, parsedVolley.size());
+        assertNull(parsedVolley.get(0).getValidationError());
+        assertEquals("VOLLEYBALL", parsedVolley.get(0).getSportCode());
+        assertEquals("Levantador (Armador)", parsedVolley.get(0).getPosicionPrincipal());
     }
 
     @Test
@@ -69,9 +98,10 @@ class BulkImportServiceTemplateTest {
         assertEquals(1, parsed.size());
         BulkImportRowDto example = parsed.get(0);
         assertNull(example.getValidationError());
+        assertEquals("FOOTBALL", example.getSportCode());
         assertEquals("MALE", example.getGenero());
-        assertEquals("Delantero Centro", example.getPosicionPrincipal());
-        assertEquals("Extremo Izquierdo", example.getPosicionSecundaria());
+        assertEquals("Portero", example.getPosicionPrincipal());
+        assertEquals("Defensa Central", example.getPosicionSecundaria());
         assertEquals("DERECHO", example.getPieDominante());
         assertEquals("Venezuela", example.getNacionalidad());
     }
