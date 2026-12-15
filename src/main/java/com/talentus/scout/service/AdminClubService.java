@@ -14,14 +14,18 @@ import com.talentus.scout.web.dto.admin.club.AdminClubResponse;
 import com.talentus.scout.web.dto.admin.club.ClubStatsResponse;
 import com.talentus.scout.web.dto.admin.club.CreateClubRequest;
 import com.talentus.scout.web.dto.admin.club.UpdateClubRequest;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -71,26 +75,26 @@ public class AdminClubService {
         final Boolean finalVerified = verifiedParam;
         final String finalSportCode = resolvedSportCode;
 
-        org.springframework.data.jpa.domain.Specification<ClubOrganization> spec = (root, query, cb) -> {
-            java.util.List<jakarta.persistence.criteria.Predicate> predicates = new java.util.ArrayList<>();
+        Specification<ClubOrganization> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
             if (searchParam != null) {
                 String pattern = "%" + searchParam + "%";
-                jakarta.persistence.criteria.Predicate namePred = cb.like(cb.lower(root.get("name")), pattern);
-                jakarta.persistence.criteria.Predicate cityPred = cb.like(cb.lower(root.get("city")), pattern);
-                jakarta.persistence.criteria.Predicate fedPred = cb.like(cb.lower(cb.coalesce(root.get("federationCode"), "")), pattern);
+                Predicate namePred = cb.like(cb.lower(root.get("name")), pattern);
+                Predicate cityPred = cb.like(cb.lower(root.get("city")), pattern);
+                Predicate fedPred = cb.like(cb.lower(cb.coalesce(root.get("federationCode"), "")), pattern);
                 predicates.add(cb.or(namePred, cityPred, fedPred));
             }
             if (finalVerified != null) {
                 predicates.add(cb.equal(root.get("verifiedOfficial"), finalVerified));
             }
             if (finalSportCode != null) {
-                jakarta.persistence.criteria.Join<ClubOrganization, Sport> sportsJoin = root.join("sports");
+                Join<ClubOrganization, Sport> sportsJoin = root.join("sports");
                 predicates.add(cb.equal(sportsJoin.get("code"), finalSportCode));
                 if (query != null) {
                     query.distinct(true);
                 }
             }
-            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+            return cb.and(predicates.toArray(new Predicate[0]));
         };
 
         Page<ClubOrganization> clubsPage = clubOrganizationRepository.findAll(spec, pageable);
