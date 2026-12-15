@@ -2,6 +2,7 @@ package com.talentus.scout.service;
 
 import com.talentus.scout.domain.entity.ClubOrganization;
 import com.talentus.scout.domain.entity.ScoutProfile;
+import com.talentus.scout.domain.entity.Sport;
 import com.talentus.scout.domain.enums.ScoutVerificationStatus;
 import com.talentus.scout.exception.ResourceNotFoundException;
 import com.talentus.scout.repository.AthleteRepository;
@@ -13,15 +14,20 @@ import com.talentus.scout.web.dto.admin.club.AdminClubResponse;
 import com.talentus.scout.web.dto.admin.club.ClubStatsResponse;
 import com.talentus.scout.web.dto.admin.club.CreateClubRequest;
 import com.talentus.scout.web.dto.admin.club.UpdateClubRequest;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -33,21 +39,29 @@ public class AdminClubService {
     private final ScoutProfileRepository scoutProfileRepository;
     private final EmailService emailService;
     private final FileStorageService fileStorageService;
+    private final SportCatalogService sportCatalogService;
 
     public AdminClubService(ClubOrganizationRepository clubOrganizationRepository,
                             AthleteRepository athleteRepository,
                             ScoutProfileRepository scoutProfileRepository,
                             EmailService emailService,
-                            FileStorageService fileStorageService) {
+                            FileStorageService fileStorageService,
+                            SportCatalogService sportCatalogService) {
         this.clubOrganizationRepository = clubOrganizationRepository;
         this.athleteRepository = athleteRepository;
         this.scoutProfileRepository = scoutProfileRepository;
         this.emailService = emailService;
         this.fileStorageService = fileStorageService;
+        this.sportCatalogService = sportCatalogService;
     }
 
     @Transactional(readOnly = true)
     public Page<AdminClubResponse> getClubs(String search, String status, Pageable pageable) {
+        return getClubs(search, status, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AdminClubResponse> getClubs(String search, String status, String sportCode, Pageable pageable) {
         String searchParam = (search != null && !search.trim().isEmpty()) ? search.trim().toLowerCase() : null;
         Boolean verifiedParam = null;
 
@@ -57,20 +71,30 @@ public class AdminClubService {
             verifiedParam = false;
         }
 
+        String resolvedSportCode = sportCatalogService.validateAndNormalizeActiveSportCode(sportCode);
         final Boolean finalVerified = verifiedParam;
-        org.springframework.data.jpa.domain.Specification<ClubOrganization> spec = (root, query, cb) -> {
-            java.util.List<jakarta.persistence.criteria.Predicate> predicates = new java.util.ArrayList<>();
+        final String finalSportCode = resolvedSportCode;
+
+        Specification<ClubOrganization> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
             if (searchParam != null) {
                 String pattern = "%" + searchParam + "%";
-                jakarta.persistence.criteria.Predicate namePred = cb.like(cb.lower(root.get("name")), pattern);
-                jakarta.persistence.criteria.Predicate cityPred = cb.like(cb.lower(root.get("city")), pattern);
-                jakarta.persistence.criteria.Predicate fedPred = cb.like(cb.lower(cb.coalesce(root.get("federationCode"), "")), pattern);
+                Predicate namePred = cb.like(cb.lower(root.get("name")), pattern);
+                Predicate cityPred = cb.like(cb.lower(root.get("city")), pattern);
+                Predicate fedPred = cb.like(cb.lower(cb.coalesce(root.get("federationCode"), "")), pattern);
                 predicates.add(cb.or(namePred, cityPred, fedPred));
             }
             if (finalVerified != null) {
                 predicates.add(cb.equal(root.get("verifiedOfficial"), finalVerified));
             }
-            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+            if (finalSportCode != null) {
+                Join<ClubOrganization, Sport> sportsJoin = root.join("sports");
+                predicates.add(cb.equal(sportsJoin.get("code"), finalSportCode));
+                if (query != null) {
+                    query.distinct(true);
+                }
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
         };
 
         Page<ClubOrganization> clubsPage = clubOrganizationRepository.findAll(spec, pageable);
@@ -107,6 +131,8 @@ public class AdminClubService {
             throw new IllegalArgumentException("Ya existe una organización registrada con el nombre: " + normalizedName);
         });
 
+        Set<Sport> resolvedSports = sportCatalogService.resolveSportsOrDefault(request.getSportCodes());
+
         ClubOrganization club = ClubOrganization.builder()
                 .name(normalizedName)
                 .federationCode(request.getFederationCode() != null && !request.getFederationCode().isBlank()
@@ -118,6 +144,7 @@ public class AdminClubService {
                 .logoUrl(request.getLogoUrl() != null && !request.getLogoUrl().isBlank()
                         ? request.getLogoUrl().trim() : null)
                 .verifiedOfficial(request.isVerifiedOfficial())
+                .sports(resolvedSports)
                 .build();
 
         ClubOrganization saved = clubOrganizationRepository.save(club);
@@ -150,6 +177,9 @@ public class AdminClubService {
         }
         if (request.getVerifiedOfficial() != null) {
             club.setVerifiedOfficial(request.getVerifiedOfficial());
+        }
+        if (request.getSportCodes() != null) {
+            club.setSports(sportCatalogService.resolveSportsRequired(request.getSportCodes()));
         }
 
         ClubOrganization updated = clubOrganizationRepository.save(club);
@@ -248,6 +278,8 @@ public class AdminClubService {
                 .createdAt(club.getCreatedAt())
                 .athletesCount(athletesCount)
                 .scoutsCount(scoutsCount)
+                .sportCodes(club.getSportCodes())
+                .sportNames(club.getSportNames())
                 .build();
     }
 }

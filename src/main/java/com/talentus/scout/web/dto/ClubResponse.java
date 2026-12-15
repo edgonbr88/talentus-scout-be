@@ -7,6 +7,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -24,6 +26,8 @@ public class ClubResponse {
     private String country;
     private String logoUrl;
     private boolean verifiedOfficial;
+    @Builder.Default
+    private List<String> sportCodes = Collections.emptyList();
 
     public ClubResponse(ClubOrganization club) {
         if (club != null) {
@@ -35,6 +39,7 @@ public class ClubResponse {
             this.country = club.getCountry();
             this.logoUrl = club.getLogoUrl();
             this.verifiedOfficial = club.isVerifiedOfficial();
+            this.sportCodes = club.getSportCodes();
         }
     }
 }

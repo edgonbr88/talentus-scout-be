@@ -1,6 +1,7 @@
 package com.talentus.scout.service;
 
 import com.talentus.scout.domain.entity.ClubOrganization;
+import com.talentus.scout.domain.entity.Sport;
 import com.talentus.scout.domain.entity.User;
 import com.talentus.scout.exception.ResourceNotFoundException;
 import com.talentus.scout.repository.ClubOrganizationRepository;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -17,16 +19,29 @@ public class ClubService {
 
     private final ClubOrganizationRepository clubOrganizationRepository;
     private final AdminNotificationService adminNotificationService;
+    private final SportCatalogService sportCatalogService;
 
     public ClubService(ClubOrganizationRepository clubOrganizationRepository,
-                       AdminNotificationService adminNotificationService) {
+                       AdminNotificationService adminNotificationService,
+                       SportCatalogService sportCatalogService) {
         this.clubOrganizationRepository = clubOrganizationRepository;
         this.adminNotificationService = adminNotificationService;
+        this.sportCatalogService = sportCatalogService;
     }
 
     @Transactional(readOnly = true)
     public List<ClubResponse> getAllClubs() {
-        return clubOrganizationRepository.findAllByOrderByNameAsc().stream()
+        return getAllClubs(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ClubResponse> getAllClubs(String sportCode) {
+        String resolvedSportCode = sportCatalogService.validateAndNormalizeActiveSportCode(sportCode);
+        List<ClubOrganization> clubs = (resolvedSportCode != null)
+                ? clubOrganizationRepository.findBySportCodeOrderByNameAsc(resolvedSportCode)
+                : clubOrganizationRepository.findAllByOrderByNameAsc();
+
+        return clubs.stream()
                 .map(ClubResponse::new)
                 .collect(Collectors.toList());
     }
@@ -42,6 +57,11 @@ public class ClubService {
 
     @Transactional
     public ClubOrganization getOrCreateCustomClub(String name, String city, String state, String country, String creatorEmail) {
+        return getOrCreateCustomClub(name, city, state, country, creatorEmail, null);
+    }
+
+    @Transactional
+    public ClubOrganization getOrCreateCustomClub(String name, String city, String state, String country, String creatorEmail, String sportCode) {
         if (name == null || name.trim().isEmpty()) {
             return null;
         }
@@ -51,6 +71,9 @@ public class ClubService {
                     String resolvedCity = (city != null && !city.isBlank()) ? city.trim() : "No especificada";
                     String resolvedState = (state != null && !state.isBlank()) ? state.trim() : "No especificado";
                     String resolvedCountry = (country != null && !country.isBlank()) ? country.trim() : "Venezuela";
+                    Set<Sport> defaultSports = sportCatalogService.resolveSportsOrDefault(
+                            (sportCode != null && !sportCode.isBlank()) ? List.of(sportCode) : null
+                    );
 
                     ClubOrganization newClub = ClubOrganization.builder()
                             .name(normalizedName)
@@ -58,6 +81,7 @@ public class ClubService {
                             .state(resolvedState)
                             .country(resolvedCountry)
                             .verifiedOfficial(false)
+                            .sports(defaultSports)
                             .build();
                     ClubOrganization saved = clubOrganizationRepository.save(newClub);
                     adminNotificationService.notifyNewCustomClubCreated(saved, creatorEmail);

@@ -12,6 +12,26 @@ import java.util.*;
  */
 public final class AthleteFieldNormalizer {
 
+    public static final String DEFAULT_SPORT_CODE = "FOOTBALL";
+
+    public static final List<String> CANONICAL_SPORT_CODES = List.of(
+            "FOOTBALL",
+            "FUTSAL",
+            "VOLLEYBALL",
+            "BASKETBALL",
+            "BASEBALL",
+            "WATER_POLO"
+    );
+
+    public static final Map<String, String> SPORT_LATERALITY_LABELS = Map.of(
+            "FOOTBALL", "Pierna hábil",
+            "FUTSAL", "Pierna hábil",
+            "VOLLEYBALL", "Perfil hábil",
+            "BASKETBALL", "Perfil hábil",
+            "BASEBALL", "Perfil hábil",
+            "WATER_POLO", "Perfil hábil"
+    );
+
     public static final List<String> CANONICAL_GENDERS_DISPLAY = List.of("Masculino", "Femenino");
 
     public static final List<String> CANONICAL_POSITIONS = List.of(
@@ -25,6 +45,83 @@ public final class AthleteFieldNormalizer {
             "Extremo Derecho",
             "Extremo Izquierdo",
             "Delantero Centro"
+    );
+
+    public static final Map<String, List<String>> CANONICAL_POSITIONS_BY_SPORT = Map.of(
+            "FOOTBALL", CANONICAL_POSITIONS,
+            "FUTSAL", List.of(
+                    "Portero",
+                    "Cierre (Fijo)",
+                    "Ala Derecho",
+                    "Ala Izquierdo",
+                    "Pívot",
+                    "Universal"
+            ),
+            "VOLLEYBALL", List.of(
+                    "Levantador (Armador)",
+                    "Opuesto",
+                    "Punta Receptor (Atacante Exterior)",
+                    "Central (Bloqueador Central)",
+                    "Líbero"
+            ),
+            "BASKETBALL", List.of(
+                    "Base (Armador)",
+                    "Escolta",
+                    "Alero",
+                    "Ala-Pívot",
+                    "Pívot (Centro)"
+            ),
+            "BASEBALL", List.of(
+                    "Lanzador (Pitcher)",
+                    "Receptor (Catcher)",
+                    "Primera Base (1B)",
+                    "Segunda Base (2B)",
+                    "Tercera Base (3B)",
+                    "Campocorto (Shortstop)",
+                    "Jardinero Izquierdo (LF)",
+                    "Jardinero Central (CF)",
+                    "Jardinero Derecho (RF)",
+                    "Bateador Designado / Utility"
+            ),
+            "WATER_POLO", List.of(
+                    "Portero",
+                    "Boya (Centro Atacante)",
+                    "Defensa de Boya (Marcador Central)",
+                    "Extremo Derecho",
+                    "Extremo Izquierdo",
+                    "Lateral / Armador"
+            )
+    );
+
+    private static final Map<String, String> SPORT_CODE_MAP = Map.ofEntries(
+            Map.entry("FOOTBALL", "FOOTBALL"),
+            Map.entry("FUTBOL", "FOOTBALL"),
+            Map.entry("FUTBOL CAMPO", "FOOTBALL"),
+            Map.entry("FUTBOL 11", "FOOTBALL"),
+            Map.entry("SOCCER", "FOOTBALL"),
+            Map.entry("BALOMPIE", "FOOTBALL"),
+            Map.entry("FUTSAL", "FUTSAL"),
+            Map.entry("FUTBOL SALA", "FUTSAL"),
+            Map.entry("FUTBOL DE SALA", "FUTSAL"),
+            Map.entry("MICROFUTBOL", "FUTSAL"),
+            Map.entry("FUTBOLITO", "FUTSAL"),
+            Map.entry("FUTBOL 5", "FUTSAL"),
+            Map.entry("VOLLEYBALL", "VOLLEYBALL"),
+            Map.entry("VOLEIBOL", "VOLLEYBALL"),
+            Map.entry("VOLEY", "VOLLEYBALL"),
+            Map.entry("VOLEYBOL", "VOLLEYBALL"),
+            Map.entry("VOLLEY", "VOLLEYBALL"),
+            Map.entry("BASKETBALL", "BASKETBALL"),
+            Map.entry("BASQUETBOL", "BASKETBALL"),
+            Map.entry("BALONCESTO", "BASKETBALL"),
+            Map.entry("BASQUET", "BASKETBALL"),
+            Map.entry("BASKET", "BASKETBALL"),
+            Map.entry("BASEBALL", "BASEBALL"),
+            Map.entry("BEISBOL", "BASEBALL"),
+            Map.entry("WATER POLO", "WATER_POLO"),
+            Map.entry("WATERPOLO", "WATER_POLO"),
+            Map.entry("POLO ACUATICO", "WATER_POLO"),
+            Map.entry("POLO DE AGUA", "WATER_POLO")
     );
 
     public static final List<String> CANONICAL_FEET_DISPLAY = List.of("Derecho", "Izquierdo", "Ambidiestro");
@@ -90,20 +187,63 @@ public final class AthleteFieldNormalizer {
             "AMBIDIESTRO", List.of("AMBIDIESTRO", "AMBIDIESTRA", "AMBIDEXTROUS", "AMBIDEXTRO", "AMBOS", "BOTH")
     );
 
-    private static final Map<String, String> POSITION_MAP = new HashMap<>();
-    private static final Map<String, List<String>> POSITION_FILTER_GROUPS = new HashMap<>();
+    private static final Map<String, Map<String, String>> POSITIONS_BY_SPORT_MAP = new HashMap<>();
+    private static final Map<String, Map<String, List<String>>> POSITION_FILTER_GROUPS_BY_SPORT = new HashMap<>();
 
     static {
-        registerPosition("Portero", List.of("PORTERO", "ARQUERO", "GUARDAMETA", "GOALKEEPER", "GK", "POR", "1"));
-        registerPosition("Defensa Central", List.of("DEFENSA CENTRAL", "DEFENSA_CENTRAL", "CENTRAL", "ZAGUERO", "ZAGUERO CENTRAL", "DEFENSOR CENTRAL", "DEFENSA", "DFC", "CB"));
-        registerPosition("Lateral Derecho", List.of("LATERAL DERECHO", "LATERAL_DERECHO", "CARRILERO DERECHO", "MARCADOR DERECHO", "LD", "RB", "LATERAL"));
-        registerPosition("Lateral Izquierdo", List.of("LATERAL IZQUIERDO", "LATERAL_IZQUIERDO", "CARRILERO IZQUIERDO", "MARCADOR IZQUIERDO", "LI", "LB", "LATERAL"));
-        registerPosition("Mediocampista Defensivo", List.of("MEDIOCAMPISTA DEFENSIVO", "MEDIOCAMPISTA_DEFENSIVO", "PIVOTE DEFENSIVO", "PIVOTE_DEFENSIVO", "PIVOTE", "VOLANTE DEFENSIVO", "VOLANTE DE MARCA", "CONTENCION", "MEDIO DEFENSIVO", "MCD", "CDM"));
-        registerPosition("Mediocampista Central", List.of("MEDIOCAMPISTA CENTRAL", "MEDIOCAMPISTA_CENTRAL", "MEDIOCENTRO", "MEDIOCAMPISTA", "VOLANTE CENTRAL", "VOLANTE MIXTO", "VOLANTE", "INTERIOR", "MC", "CM"));
-        registerPosition("Mediocampista Ofensivo", List.of("MEDIOCAMPISTA OFENSIVO", "MEDIOCAMPISTA_OFENSIVO", "MEDIAPUNTA", "MEDIA PUNTA", "ENGANCHE", "VOLANTE OFENSIVO", "VOLANTE CREATIVO", "CREATIVO", "MCO", "CAM", "10"));
-        registerPosition("Extremo Derecho", List.of("EXTREMO DERECHO", "EXTREMO_DERECHO", "PUNTERO DERECHO", "ALA DERECHO", "VOLANTE DERECHO", "ED", "RW"));
-        registerPosition("Extremo Izquierdo", List.of("EXTREMO IZQUIERDO", "EXTREMO_IZQUIERDO", "PUNTERO IZQUIERDO", "ALA IZQUIERDO", "VOLANTE IZQUIERDO", "EI", "LW"));
-        registerPosition("Delantero Centro", List.of("DELANTERO CENTRO", "DELANTERO_CENTRO", "CENTRODELANTERO", "CENTRO DELANTERO", "DELANTERO", "ATACANTE", "PUNTA", "ARIETE", "GOLEADOR", "STRIKER", "DC", "ST", "CF", "9"));
+        // Fútbol (10)
+        registerPosition("FOOTBALL", "Portero", List.of("PORTERO", "ARQUERO", "GUARDAMETA", "GOALKEEPER", "GK", "POR", "1"));
+        registerPosition("FOOTBALL", "Defensa Central", List.of("DEFENSA CENTRAL", "DEFENSA_CENTRAL", "CENTRAL", "ZAGUERO", "ZAGUERO CENTRAL", "DEFENSOR CENTRAL", "DEFENSA", "DFC", "CB"));
+        registerPosition("FOOTBALL", "Lateral Derecho", List.of("LATERAL DERECHO", "LATERAL_DERECHO", "CARRILERO DERECHO", "MARCADOR DERECHO", "LD", "RB", "LATERAL"));
+        registerPosition("FOOTBALL", "Lateral Izquierdo", List.of("LATERAL IZQUIERDO", "LATERAL_IZQUIERDO", "CARRILERO IZQUIERDO", "MARCADOR IZQUIERDO", "LI", "LB", "LATERAL"));
+        registerPosition("FOOTBALL", "Mediocampista Defensivo", List.of("MEDIOCAMPISTA DEFENSIVO", "MEDIOCAMPISTA_DEFENSIVO", "PIVOTE DEFENSIVO", "PIVOTE_DEFENSIVO", "PIVOTE", "VOLANTE DEFENSIVO", "VOLANTE DE MARCA", "CONTENCION", "MEDIO DEFENSIVO", "MCD", "CDM"));
+        registerPosition("FOOTBALL", "Mediocampista Central", List.of("MEDIOCAMPISTA CENTRAL", "MEDIOCAMPISTA_CENTRAL", "MEDIOCENTRO", "MEDIOCAMPISTA", "VOLANTE CENTRAL", "VOLANTE MIXTO", "VOLANTE", "INTERIOR", "MC", "CM"));
+        registerPosition("FOOTBALL", "Mediocampista Ofensivo", List.of("MEDIOCAMPISTA OFENSIVO", "MEDIOCAMPISTA_OFENSIVO", "MEDIAPUNTA", "MEDIA PUNTA", "ENGANCHE", "VOLANTE OFENSIVO", "VOLANTE CREATIVO", "CREATIVO", "MCO", "CAM", "10"));
+        registerPosition("FOOTBALL", "Extremo Derecho", List.of("EXTREMO DERECHO", "EXTREMO_DERECHO", "PUNTERO DERECHO", "ALA DERECHO", "VOLANTE DERECHO", "ED", "RW"));
+        registerPosition("FOOTBALL", "Extremo Izquierdo", List.of("EXTREMO IZQUIERDO", "EXTREMO_IZQUIERDO", "PUNTERO IZQUIERDO", "ALA IZQUIERDO", "VOLANTE IZQUIERDO", "EI", "LW"));
+        registerPosition("FOOTBALL", "Delantero Centro", List.of("DELANTERO CENTRO", "DELANTERO_CENTRO", "CENTRODELANTERO", "CENTRO DELANTERO", "DELANTERO", "ATACANTE", "PUNTA", "ARIETE", "GOLEADOR", "STRIKER", "DC", "ST", "CF", "9"));
+
+        // Futsal (6)
+        registerPosition("FUTSAL", "Portero", List.of("PORTERO", "ARQUERO", "GUARDAMETA", "GOALKEEPER", "GK", "POR"));
+        registerPosition("FUTSAL", "Cierre (Fijo)", List.of("CIERRE (FIJO)", "CIERRE FIJO", "CIERRE", "FIJO", "DEFENSA", "DEFENSOR", "FIXO"));
+        registerPosition("FUTSAL", "Ala Derecho", List.of("ALA DERECHO", "ALA_DERECHO", "ALA DERECHA", "EXTREMO DERECHO", "LATERAL DERECHO", "ALA"));
+        registerPosition("FUTSAL", "Ala Izquierdo", List.of("ALA IZQUIERDO", "ALA_IZQUIERDO", "ALA IZQUIERDA", "EXTREMO IZQUIERDO", "LATERAL IZQUIERDO", "ALA"));
+        registerPosition("FUTSAL", "Pívot", List.of("PIVOT", "PIVOTE", "DELANTERO", "ATACANTE", "PUNTA"));
+        registerPosition("FUTSAL", "Universal", List.of("UNIVERSAL", "POLIVALENTE", "COMODIN", "ALL AROUND"));
+
+        // Voleibol (5)
+        registerPosition("VOLLEYBALL", "Levantador (Armador)", List.of("LEVANTADOR (ARMADOR)", "LEVANTADOR ARMADOR", "LEVANTADOR", "ARMADOR", "COLOCADOR", "SETTER", "PASADOR"));
+        registerPosition("VOLLEYBALL", "Opuesto", List.of("OPUESTO", "OPPOSITE", "OPPOSITE HITTER", "ATACANTE OPUESTO", "OP"));
+        registerPosition("VOLLEYBALL", "Punta Receptor (Atacante Exterior)", List.of("PUNTA RECEPTOR (ATACANTE EXTERIOR)", "PUNTA RECEPTOR ATACANTE EXTERIOR", "PUNTA RECEPTOR", "PUNTA", "RECEPTOR", "ATACANTE EXTERIOR", "OUTSIDE HITTER", "BANDA", "EXTERIOR"));
+        registerPosition("VOLLEYBALL", "Central (Bloqueador Central)", List.of("CENTRAL (BLOQUEADOR CENTRAL)", "CENTRAL BLOQUEADOR CENTRAL", "CENTRAL", "BLOQUEADOR CENTRAL", "BLOQUEADOR", "MIDDLE BLOCKER", "MB"));
+        registerPosition("VOLLEYBALL", "Líbero", List.of("LIBERO", "LIB", "DEFENSA ESPECIALISTA"));
+
+        // Básquetbol (5)
+        registerPosition("BASKETBALL", "Base (Armador)", List.of("BASE (ARMADOR)", "BASE ARMADOR", "BASE", "ARMADOR", "PILOTO", "POINT GUARD", "PG", "1"));
+        registerPosition("BASKETBALL", "Escolta", List.of("ESCOLTA", "AYUDA BASE", "SHOOTING GUARD", "SG", "2"));
+        registerPosition("BASKETBALL", "Alero", List.of("ALERO", "SMALL FORWARD", "SF", "3"));
+        registerPosition("BASKETBALL", "Ala-Pívot", List.of("ALA-PIVOT", "ALA PIVOT", "ALAPIVOT", "ALA PIVOTE", "POWER FORWARD", "PF", "4"));
+        registerPosition("BASKETBALL", "Pívot (Centro)", List.of("PIVOT (CENTRO)", "PIVOT CENTRO", "PIVOT", "PIVOTE", "CENTRO", "POSTE", "CENTER", "C", "5"));
+
+        // Béisbol (10)
+        registerPosition("BASEBALL", "Lanzador (Pitcher)", List.of("LANZADOR (PITCHER)", "LANZADOR PITCHER", "LANZADOR", "PITCHER", "ABRIDOR", "RELEVISTA", "CERRADOR", "P", "RHP", "LHP"));
+        registerPosition("BASEBALL", "Receptor (Catcher)", List.of("RECEPTOR (CATCHER)", "RECEPTOR CATCHER", "RECEPTOR", "CATCHER", "C"));
+        registerPosition("BASEBALL", "Primera Base (1B)", List.of("PRIMERA BASE (1B)", "PRIMERA BASE 1B", "PRIMERA BASE", "1B", "FIRST BASE", "INICIALISTA"));
+        registerPosition("BASEBALL", "Segunda Base (2B)", List.of("SEGUNDA BASE (2B)", "SEGUNDA BASE 2B", "SEGUNDA BASE", "2B", "SECOND BASE", "INTERMEDISTA"));
+        registerPosition("BASEBALL", "Tercera Base (3B)", List.of("TERCERA BASE (3B)", "TERCERA BASE 3B", "TERCERA BASE", "3B", "THIRD BASE", "ANTESALISTA"));
+        registerPosition("BASEBALL", "Campocorto (Shortstop)", List.of("CAMPOCORTO (SHORTSTOP)", "CAMPOCORTO SHORTSTOP", "CAMPOCORTO", "CAMPO CORTO", "SHORTSTOP", "SHORT STOP", "PARADOR EN CORTO", "SS"));
+        registerPosition("BASEBALL", "Jardinero Izquierdo (LF)", List.of("JARDINERO IZQUIERDO (LF)", "JARDINERO IZQUIERDO LF", "JARDINERO IZQUIERDO", "LEFT FIELDER", "LEFT FIELD", "LF"));
+        registerPosition("BASEBALL", "Jardinero Central (CF)", List.of("JARDINERO CENTRAL (CF)", "JARDINERO CENTRAL CF", "JARDINERO CENTRAL", "CENTER FIELDER", "CENTER FIELD", "CF"));
+        registerPosition("BASEBALL", "Jardinero Derecho (RF)", List.of("JARDINERO DERECHO (RF)", "JARDINERO DERECHO RF", "JARDINERO DERECHO", "RIGHT FIELDER", "RIGHT FIELD", "RF"));
+        registerPosition("BASEBALL", "Bateador Designado / Utility", List.of("BATEADOR DESIGNADO / UTILITY", "BATEADOR DESIGNADO UTILITY", "BATEADOR DESIGNADO", "DESIGNATED HITTER", "DH", "UTILITY", "UTILIDAD", "INFIELDER", "OUTFIELDER"));
+
+        // Waterpolo (6)
+        registerPosition("WATER_POLO", "Portero", List.of("PORTERO", "ARQUERO", "GUARDAMETA", "GOALKEEPER", "GK", "POR"));
+        registerPosition("WATER_POLO", "Boya (Centro Atacante)", List.of("BOYA (CENTRO ATACANTE)", "BOYA CENTRO ATACANTE", "BOYA", "CENTRO ATACANTE", "CENTER FORWARD", "HOLE SET", "2M"));
+        registerPosition("WATER_POLO", "Defensa de Boya (Marcador Central)", List.of("DEFENSA DE BOYA (MARCADOR CENTRAL)", "DEFENSA DE BOYA MARCADOR CENTRAL", "DEFENSA DE BOYA", "MARCADOR DE BOYA", "MARCADOR CENTRAL", "CENTER BACK", "HOLE D"));
+        registerPosition("WATER_POLO", "Extremo Derecho", List.of("EXTREMO DERECHO", "EXTREMO_DERECHO", "ALA DERECHO", "RIGHT WING", "RW"));
+        registerPosition("WATER_POLO", "Extremo Izquierdo", List.of("EXTREMO IZQUIERDO", "EXTREMO_IZQUIERDO", "ALA IZQUIERDO", "LEFT WING", "LW"));
+        registerPosition("WATER_POLO", "Lateral / Armador", List.of("LATERAL / ARMADOR", "LATERAL ARMADOR", "LATERAL", "ARMADOR", "DRIVER", "PERIMETRO", "POINT"));
     }
 
     private static final Map<String, String> NATIONALITY_MAP = Map.ofEntries(
@@ -173,13 +313,18 @@ public final class AthleteFieldNormalizer {
     private AthleteFieldNormalizer() {
     }
 
-    private static void registerPosition(String canonical, List<String> aliases) {
+    private static void registerPosition(String sportCode, String canonical, List<String> aliases) {
+        Map<String, String> sportPositionMap = POSITIONS_BY_SPORT_MAP
+                .computeIfAbsent(sportCode, ignored -> new HashMap<>());
+        Map<String, List<String>> sportFilterGroups = POSITION_FILTER_GROUPS_BY_SPORT
+                .computeIfAbsent(sportCode, ignored -> new HashMap<>());
+
         List<String> upperEquivalents = new ArrayList<>();
         String canonicalUpper = canonical.toUpperCase(Locale.ROOT);
         upperEquivalents.add(canonicalUpper);
         upperEquivalents.add(canonicalUpper.replace(' ', '_'));
 
-        POSITION_MAP.put(normalizeKey(canonical), canonical);
+        sportPositionMap.put(normalizeKey(canonical), canonical);
         for (String alias : aliases) {
             String upperAlias = alias.toUpperCase(Locale.ROOT);
             if (!upperEquivalents.contains(upperAlias)) {
@@ -189,10 +334,44 @@ public final class AthleteFieldNormalizer {
             if (!upperEquivalents.contains(underscoredAlias)) {
                 upperEquivalents.add(underscoredAlias);
             }
-            // No sobrescribir "LATERAL" ambiguo en el map de parseo único si ya existe, pero sí permitirlo en el grupo de filtro
-            POSITION_MAP.putIfAbsent(normalizeKey(alias), canonical);
+            // No sobrescribir alias ambiguos (ej. "LATERAL" o "ALA") en el map de parseo único si ya existe, pero sí permitirlo en el grupo de filtro
+            sportPositionMap.putIfAbsent(normalizeKey(alias), canonical);
         }
-        POSITION_FILTER_GROUPS.put(canonical, Collections.unmodifiableList(upperEquivalents));
+        sportFilterGroups.put(canonical, Collections.unmodifiableList(upperEquivalents));
+    }
+
+    /**
+     * Normaliza el código de deporte a partir del código canónico o sinónimos en español/inglés.
+     * Si la entrada es nula o vacía, retorna el deporte por defecto (FOOTBALL).
+     */
+    public static String normalizeSportCode(String raw) {
+        String key = normalizeKey(raw);
+        if (key.isEmpty()) {
+            return DEFAULT_SPORT_CODE;
+        }
+        String mapped = SPORT_CODE_MAP.get(key);
+        if (mapped == null) {
+            throw new IllegalArgumentException(
+                    "Deporte inválido: '" + raw.trim() + "'. Valores permitidos: "
+                            + String.join(", ", CANONICAL_SPORT_CODES));
+        }
+        return mapped;
+    }
+
+    /**
+     * Retorna la etiqueta de lateralidad adaptada al deporte ("Pierna hábil" o "Perfil hábil").
+     */
+    public static String getLateralityLabel(String sportCode) {
+        String resolvedSport = normalizeSportCode(sportCode);
+        return SPORT_LATERALITY_LABELS.getOrDefault(resolvedSport, "Pierna hábil");
+    }
+
+    /**
+     * Retorna la lista inmutable de posiciones canónicas oficiales para un deporte dado.
+     */
+    public static List<String> getCanonicalPositionsForSport(String sportCode) {
+        String resolvedSport = normalizeSportCode(sportCode);
+        return CANONICAL_POSITIONS_BY_SPORT.getOrDefault(resolvedSport, CANONICAL_POSITIONS);
     }
 
     /**
@@ -240,6 +419,15 @@ public final class AthleteFieldNormalizer {
     }
 
     public static String normalizePosition(String raw, boolean required) {
+        return normalizePosition(raw, DEFAULT_SPORT_CODE, required);
+    }
+
+    public static String normalizePosition(String raw, String sportCode) {
+        return normalizePosition(raw, sportCode, false);
+    }
+
+    public static String normalizePosition(String raw, String sportCode, boolean required) {
+        String resolvedSport = normalizeSportCode(sportCode);
         String key = normalizeKey(raw);
         if (EMPTY_MARKERS.contains(key)) {
             if (required) {
@@ -247,10 +435,14 @@ public final class AthleteFieldNormalizer {
             }
             return null;
         }
-        String mapped = POSITION_MAP.get(key);
+        Map<String, String> sportPositionMap = POSITIONS_BY_SPORT_MAP
+                .getOrDefault(resolvedSport, Collections.emptyMap());
+        String mapped = sportPositionMap.get(key);
         if (mapped == null) {
+            List<String> allowed = getCanonicalPositionsForSport(resolvedSport);
             throw new IllegalArgumentException(
-                    "Posición inválida: '" + raw.trim() + "'. Valores permitidos: " + String.join(", ", CANONICAL_POSITIONS));
+                    "Posición inválida para " + resolvedSport + ": '" + raw.trim()
+                            + "'. Valores permitidos: " + String.join(", ", allowed));
         }
         return mapped;
     }
@@ -293,13 +485,47 @@ public final class AthleteFieldNormalizer {
     }
 
     /**
-     * Retorna todas las variantes en mayúsculas asociadas a la posición solicitada en el filtro del directorio.
+     * Retorna todas las variantes en mayúsculas asociadas a la posición solicitada en el filtro del directorio
+     * para el deporte por defecto (FOOTBALL).
      */
     public static List<String> getEquivalentPositionFilterValues(String filterPosition) {
+        return getEquivalentPositionFilterValues(filterPosition, DEFAULT_SPORT_CODE);
+    }
+
+    /**
+     * Retorna todas las variantes en mayúsculas asociadas a la posición solicitada en el filtro del directorio
+     * para un deporte específico (o buscando en todos los deportes si {@code sportCode} es nulo/vacío).
+     */
+    public static List<String> getEquivalentPositionFilterValues(String filterPosition, String sportCode) {
+        if (filterPosition == null || filterPosition.isBlank()) {
+            return List.of();
+        }
         String key = normalizeKey(filterPosition);
-        String canonical = POSITION_MAP.get(key);
-        if (canonical != null && POSITION_FILTER_GROUPS.containsKey(canonical)) {
-            return POSITION_FILTER_GROUPS.get(canonical);
+        if (sportCode != null && !sportCode.isBlank()) {
+            String resolvedSport = normalizeSportCode(sportCode);
+            Map<String, String> sportPositionMap = POSITIONS_BY_SPORT_MAP
+                    .getOrDefault(resolvedSport, Collections.emptyMap());
+            Map<String, List<String>> sportFilterGroups = POSITION_FILTER_GROUPS_BY_SPORT
+                    .getOrDefault(resolvedSport, Collections.emptyMap());
+            String canonical = sportPositionMap.get(key);
+            if (canonical != null && sportFilterGroups.containsKey(canonical)) {
+                return sportFilterGroups.get(canonical);
+            }
+        } else {
+            Set<String> aggregated = new LinkedHashSet<>();
+            for (String code : CANONICAL_SPORT_CODES) {
+                Map<String, String> sportPositionMap = POSITIONS_BY_SPORT_MAP
+                        .getOrDefault(code, Collections.emptyMap());
+                Map<String, List<String>> sportFilterGroups = POSITION_FILTER_GROUPS_BY_SPORT
+                        .getOrDefault(code, Collections.emptyMap());
+                String canonical = sportPositionMap.get(key);
+                if (canonical != null && sportFilterGroups.containsKey(canonical)) {
+                    aggregated.addAll(sportFilterGroups.get(canonical));
+                }
+            }
+            if (!aggregated.isEmpty()) {
+                return List.copyOf(aggregated);
+            }
         }
         String rawUpper = filterPosition.trim().toUpperCase(Locale.ROOT);
         return List.of(rawUpper, rawUpper.replace('_', ' '), rawUpper.replace(' ', '_'));
