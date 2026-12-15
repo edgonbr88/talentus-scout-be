@@ -12,6 +12,8 @@ import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -96,6 +98,15 @@ public class ScoutProfile {
     @Builder.Default
     @Column(name = "bulk_import_enabled", nullable = false)
     private boolean bulkImportEnabled = false;
+
+    @Builder.Default
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "scout_profile_sports",
+            joinColumns = @JoinColumn(name = "scout_profile_id"),
+            inverseJoinColumns = @JoinColumn(name = "sport_code")
+    )
+    private Set<Sport> interestedSports = new LinkedHashSet<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewed_by_admin_id")

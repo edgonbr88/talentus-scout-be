@@ -8,6 +8,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -39,4 +41,6 @@ public class CreateClubRequest {
 
     @Builder.Default
     private boolean verifiedOfficial = false;
+
+    private List<String> sportCodes;
 }

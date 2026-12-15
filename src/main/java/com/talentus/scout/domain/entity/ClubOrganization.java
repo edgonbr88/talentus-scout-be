@@ -9,6 +9,10 @@ import lombok.Setter;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -47,6 +51,15 @@ public class ClubOrganization {
     @Column(name = "verified_official", nullable = false)
     private boolean verifiedOfficial = false;
 
+    @Builder.Default
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(
+            name = "club_organization_sports",
+            joinColumns = @JoinColumn(name = "club_id"),
+            inverseJoinColumns = @JoinColumn(name = "sport_code")
+    )
+    private Set<Sport> sports = new LinkedHashSet<>();
+
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
 
@@ -58,7 +71,28 @@ public class ClubOrganization {
         this.country = country != null ? country : "Venezuela";
         this.logoUrl = logoUrl;
         this.verifiedOfficial = verifiedOfficial;
+        this.sports = new LinkedHashSet<>();
         this.createdAt = Instant.now();
+    }
+
+    public List<String> getSportCodes() {
+        if (sports == null || sports.isEmpty()) {
+            return List.of();
+        }
+        return sports.stream()
+                .sorted(Comparator.comparingInt(Sport::getDisplayOrder).thenComparing(Sport::getCode))
+                .map(Sport::getCode)
+                .toList();
+    }
+
+    public List<String> getSportNames() {
+        if (sports == null || sports.isEmpty()) {
+            return List.of();
+        }
+        return sports.stream()
+                .sorted(Comparator.comparingInt(Sport::getDisplayOrder).thenComparing(Sport::getCode))
+                .map(Sport::getName)
+                .toList();
     }
 
     @PrePersist

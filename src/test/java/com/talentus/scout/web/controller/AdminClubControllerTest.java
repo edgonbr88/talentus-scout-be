@@ -125,6 +125,7 @@ class AdminClubControllerTest {
 
         mockMvc.perform(get("/api/v1/admin/clubs")
                         .header("Authorization", "Bearer " + adminToken)
+                        .param("search", club.getName())
                         .param("status", "VERIFIED"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", notNullValue()))

@@ -36,9 +36,10 @@ public class AdminClubController {
     public ResponseEntity<Page<AdminClubResponse>> getClubs(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String sportCode,
             @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC) Pageable pageable
     ) {
-        return ResponseEntity.ok(adminClubService.getClubs(search, status, pageable));
+        return ResponseEntity.ok(adminClubService.getClubs(search, status, sportCode, pageable));
     }
 
     @GetMapping("/stats")

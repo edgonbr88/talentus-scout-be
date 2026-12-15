@@ -44,6 +44,14 @@ public class Athlete {
     @Column(name = "gender", nullable = false, length = 10)
     private String gender = "MALE";
 
+    @Builder.Default
+    @Column(name = "sport_code", nullable = false, length = 30)
+    private String sportCode = "FOOTBALL";
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sport_code", insertable = false, updatable = false)
+    private Sport sport;
+
     @Column(name = "primary_position", nullable = false, length = 50)
     private String primaryPosition;
 

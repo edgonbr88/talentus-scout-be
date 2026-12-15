@@ -7,6 +7,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -26,4 +28,8 @@ public class AdminClubResponse {
     private Instant createdAt;
     private long athletesCount;
     private long scoutsCount;
+    @Builder.Default
+    private List<String> sportCodes = Collections.emptyList();
+    @Builder.Default
+    private List<String> sportNames = Collections.emptyList();
 }
