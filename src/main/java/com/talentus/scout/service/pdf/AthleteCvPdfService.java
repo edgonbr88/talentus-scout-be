@@ -164,8 +164,9 @@ public class AthleteCvPdfService {
         int age = AthleteFieldNormalizer.calculateSafeAge(athlete.getBirthDate());
 
         Font posFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10f, COLOR_VOLT_EMERALD);
+        String sportDisplay = AthleteFieldNormalizer.getSportDisplayName(athlete.getSportCode()).toUpperCase();
         String categoryText = birthYear > 0 ? "Categoría Sub-" + (LocalDate.now().getYear() - birthYear) + " (Año " + birthYear + ")" : "Categoría Formativa";
-        Paragraph posPara = new Paragraph(athlete.getPrimaryPosition().toUpperCase() + " • " + categoryText + " • " + age + " AÑOS", posFont);
+        Paragraph posPara = new Paragraph(sportDisplay + " • " + athlete.getPrimaryPosition().toUpperCase() + " • " + categoryText + " • " + age + " AÑOS", posFont);
         posPara.setSpacingAfter(6f);
         identityCell.addElement(posPara);
 
@@ -226,9 +227,10 @@ public class AthleteCvPdfService {
         table.addCell(sectionHeader);
 
         // Datos en pares Label / Value
+        String lateralityLabel = AthleteFieldNormalizer.getLateralityLabel(athlete.getSportCode());
         addMetricCell(table, "Posición Principal", athlete.getPrimaryPosition());
         addMetricCell(table, "Posición Secundaria", athlete.getSecondaryPosition() != null ? athlete.getSecondaryPosition() : "Ninguna");
-        addMetricCell(table, "Pierna Hábil", athlete.getPreferredFoot() != null ? athlete.getPreferredFoot() : "No especificada");
+        addMetricCell(table, lateralityLabel, athlete.getPreferredFoot() != null ? athlete.getPreferredFoot() : "No especificada");
         addMetricCell(table, "Nacionalidad", athlete.getNationality() != null ? athlete.getNationality() : "Venezolana");
 
         String heightStr = athlete.getHeightCm() != null ? athlete.getHeightCm() + " cm" : "Pendiente de medición";

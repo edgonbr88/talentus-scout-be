@@ -4,6 +4,7 @@ import com.talentus.scout.domain.entity.Athlete;
 import com.talentus.scout.domain.entity.AthleteBadge;
 import com.talentus.scout.domain.entity.AthleteVideo;
 import com.talentus.scout.domain.entity.ClubOrganization;
+import com.talentus.scout.domain.entity.Sport;
 import com.talentus.scout.domain.entity.User;
 import com.talentus.scout.domain.enums.BadgeStatus;
 import com.talentus.scout.domain.enums.BadgeType;
@@ -60,6 +61,7 @@ public class AthleteService {
     private final com.talentus.scout.service.storage.FileStorageService fileStorageService;
     private final AdminNotificationService adminNotificationService;
     private final ScoutSecurity scoutSecurity;
+    private final SportCatalogService sportCatalogService;
 
     public AthleteService(
             AthleteRepository athleteRepository,
@@ -72,7 +74,8 @@ public class AthleteService {
             com.talentus.scout.repository.PaymentTransactionRepository paymentTransactionRepository,
             com.talentus.scout.service.storage.FileStorageService fileStorageService,
             AdminNotificationService adminNotificationService,
-            ScoutSecurity scoutSecurity
+            ScoutSecurity scoutSecurity,
+            SportCatalogService sportCatalogService
     ) {
         this.athleteRepository = athleteRepository;
         this.userRepository = userRepository;
@@ -85,6 +88,7 @@ public class AthleteService {
         this.fileStorageService = fileStorageService;
         this.adminNotificationService = adminNotificationService;
         this.scoutSecurity = scoutSecurity;
+        this.sportCatalogService = sportCatalogService;
     }
 
     @Transactional
@@ -94,6 +98,18 @@ public class AthleteService {
 
         // Validación de fecha de nacimiento y edad en categorías formativas (4 a 21 años)
         AthleteFieldNormalizer.validateBirthDateAndFormativeAge(request.getBirthDate());
+
+        // Validación de disciplina deportiva y posiciones oficiales de dicha disciplina (TS-95)
+        Sport resolvedSport = sportCatalogService.resolveSportOrDefault(request.getSportCode());
+        String normalizedPrimaryPosition = AthleteFieldNormalizer.normalizePosition(
+                request.getPrimaryPosition(), resolvedSport.getCode(), true
+        );
+        if (normalizedPrimaryPosition == null) {
+            throw new IllegalArgumentException("La posición principal es obligatoria");
+        }
+        String normalizedSecondaryPosition = (request.getSecondaryPosition() != null && !request.getSecondaryPosition().isBlank())
+                ? AthleteFieldNormalizer.normalizePosition(request.getSecondaryPosition(), resolvedSport.getCode(), false)
+                : null;
 
         ClubOrganization club = null;
         if (request.getCurrentClubId() != null) {
@@ -113,7 +129,8 @@ public class AthleteService {
                     resolvedCity,
                     resolvedState,
                     resolvedCountry,
-                    tutorEmail
+                    tutorEmail,
+                    resolvedSport.getCode()
             );
         }
 
@@ -125,8 +142,9 @@ public class AthleteService {
                 .lastName(request.getLastName())
                 .birthDate(request.getBirthDate())
                 .gender(request.getGender() != null ? request.getGender() : "MALE")
-                .primaryPosition(request.getPrimaryPosition())
-                .secondaryPosition(request.getSecondaryPosition())
+                .sportCode(resolvedSport.getCode())
+                .primaryPosition(normalizedPrimaryPosition)
+                .secondaryPosition(normalizedSecondaryPosition)
                 .preferredFoot(request.getPreferredFoot())
                 .nationality(request.getNationality() != null ? request.getNationality() : "Venezolana")
                 .secondaryPassports(request.getSecondaryPassports())
@@ -187,11 +205,37 @@ public class AthleteService {
         Athlete athlete = athleteRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Atleta no encontrado con ID: " + id));
 
-        if (request.getPrimaryPosition() != null && !request.getPrimaryPosition().isBlank()) {
-            athlete.setPrimaryPosition(request.getPrimaryPosition());
+        boolean sportChanged = false;
+        if (request.getSportCode() != null && !request.getSportCode().isBlank()) {
+            Sport resolvedSport = sportCatalogService.resolveSportOrDefault(request.getSportCode());
+            sportChanged = !resolvedSport.getCode().equalsIgnoreCase(athlete.getSportCode());
+            athlete.setSportCode(resolvedSport.getCode());
         }
+
+        String effectiveSportCode = (athlete.getSportCode() != null && !athlete.getSportCode().isBlank())
+                ? athlete.getSportCode()
+                : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
+
+        if (request.getPrimaryPosition() != null && !request.getPrimaryPosition().isBlank()) {
+            String normalizedPrimary = AthleteFieldNormalizer.normalizePosition(
+                    request.getPrimaryPosition(), effectiveSportCode, true
+            );
+            if (normalizedPrimary == null) {
+                throw new IllegalArgumentException("La posición principal es obligatoria");
+            }
+            athlete.setPrimaryPosition(normalizedPrimary);
+        } else if (sportChanged) {
+            AthleteFieldNormalizer.normalizePosition(athlete.getPrimaryPosition(), effectiveSportCode, true);
+        }
+
         if (request.getSecondaryPosition() != null) {
-            athlete.setSecondaryPosition(request.getSecondaryPosition());
+            if (request.getSecondaryPosition().isBlank()) {
+                athlete.setSecondaryPosition(null);
+            } else {
+                athlete.setSecondaryPosition(AthleteFieldNormalizer.normalizePosition(
+                        request.getSecondaryPosition(), effectiveSportCode, false
+                ));
+            }
         }
         if (request.getPreferredFoot() != null && !request.getPreferredFoot().isBlank()) {
             athlete.setPreferredFoot(request.getPreferredFoot());
@@ -400,6 +444,10 @@ public class AthleteService {
             recipientEmail = athlete.getTutor() != null ? athlete.getTutor().getEmail() : null;
         }
 
+        String resolvedSportCode = (athlete.getSportCode() != null && !athlete.getSportCode().isBlank())
+                ? athlete.getSportCode()
+                : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
+
         return PublicAthleteResponse.builder()
                 .id(athlete.getId())
                 .slug(athlete.getSlug())
@@ -409,6 +457,9 @@ public class AthleteService {
                 .age(age)
                 .birthDate(athlete.getBirthDate())
                 .gender(athlete.getGender())
+                .sportCode(resolvedSportCode)
+                .sportName(AthleteFieldNormalizer.getSportDisplayName(resolvedSportCode))
+                .lateralityLabel(AthleteFieldNormalizer.getLateralityLabel(resolvedSportCode))
                 .primaryPosition(athlete.getPrimaryPosition())
                 .secondaryPosition(athlete.getSecondaryPosition())
                 .preferredFoot(athlete.getPreferredFoot())

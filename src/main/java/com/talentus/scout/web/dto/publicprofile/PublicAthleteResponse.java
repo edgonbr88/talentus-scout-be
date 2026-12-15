@@ -24,6 +24,9 @@ public class PublicAthleteResponse {
     private int age;
     private LocalDate birthDate;
     private String gender;
+    private String sportCode;
+    private String sportName;
+    private String lateralityLabel;
     private String primaryPosition;
     private String secondaryPosition;
     private String preferredFoot;

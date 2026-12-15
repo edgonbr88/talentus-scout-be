@@ -32,6 +32,15 @@ public final class AthleteFieldNormalizer {
             "WATER_POLO", "Perfil hábil"
     );
 
+    public static final Map<String, String> SPORT_DISPLAY_NAMES = Map.of(
+            "FOOTBALL", "Fútbol",
+            "FUTSAL", "Futsal",
+            "VOLLEYBALL", "Voleibol",
+            "BASKETBALL", "Básquetbol",
+            "BASEBALL", "Béisbol",
+            "WATER_POLO", "Waterpolo"
+    );
+
     public static final List<String> CANONICAL_GENDERS_DISPLAY = List.of("Masculino", "Femenino");
 
     public static final List<String> CANONICAL_POSITIONS = List.of(
@@ -364,6 +373,14 @@ public final class AthleteFieldNormalizer {
     public static String getLateralityLabel(String sportCode) {
         String resolvedSport = normalizeSportCode(sportCode);
         return SPORT_LATERALITY_LABELS.getOrDefault(resolvedSport, "Pierna hábil");
+    }
+
+    /**
+     * Retorna el nombre oficial en español del deporte.
+     */
+    public static String getSportDisplayName(String sportCode) {
+        String resolvedSport = normalizeSportCode(sportCode);
+        return SPORT_DISPLAY_NAMES.getOrDefault(resolvedSport, "Fútbol");
     }
 
     /**

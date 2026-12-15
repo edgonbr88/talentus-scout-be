@@ -37,6 +37,9 @@ public class CreateAthleteRequest {
     @Builder.Default
     private String gender = "MALE";
 
+    @Size(max = 30)
+    private String sportCode;
+
     @NotBlank(message = "La posición principal es obligatoria")
     @Size(max = 50)
     private String primaryPosition;

@@ -155,6 +155,44 @@ class AthleteCvPdfServiceTest {
     }
 
     @Test
+    void generateAthleteCvPdf_ForVolleyballAthlete_GeneratesValidPdfWithSportAndPerfilHabil() {
+        UUID athleteId = UUID.randomUUID();
+        User tutor = User.builder()
+                .id(UUID.randomUUID())
+                .email("tutor.volley@talentus.test")
+                .fullName("Elena Vargas")
+                .role(UserRole.TUTOR)
+                .status(AccountStatus.ACTIVE)
+                .build();
+
+        Athlete athlete = Athlete.builder()
+                .id(athleteId)
+                .tutor(tutor)
+                .firstName("Sofía")
+                .lastName("Vargas")
+                .birthDate(LocalDate.of(2010, 3, 22))
+                .gender("FEMALE")
+                .sportCode("VOLLEYBALL")
+                .primaryPosition("Líbero")
+                .secondaryPosition("Levantador (Armador)")
+                .preferredFoot("Derecho")
+                .nationality("Venezolana")
+                .slug("sofia-vargas-vb")
+                .isPublic(true)
+                .build();
+
+        when(athleteRepository.findById(athleteId)).thenReturn(Optional.of(athlete));
+        when(athleteBadgeRepository.findByAthleteIdAndStatus(eq(athleteId), eq(BadgeStatus.APPROVED)))
+                .thenReturn(List.of());
+
+        byte[] pdfBytes = athleteCvPdfService.generateAthleteCvPdf(athleteId);
+        assertNotNull(pdfBytes);
+        assertTrue(pdfBytes.length > 1000);
+        String header = new String(pdfBytes, 0, Math.min(10, pdfBytes.length), StandardCharsets.ISO_8859_1);
+        assertTrue(header.startsWith("%PDF-"));
+    }
+
+    @Test
     void generateAthleteCvPdf_AthleteNotFound_ThrowsResourceNotFoundException() {
         UUID randomId = UUID.randomUUID();
         when(athleteRepository.findById(randomId)).thenReturn(Optional.empty());
