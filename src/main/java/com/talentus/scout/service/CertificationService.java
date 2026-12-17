@@ -16,6 +16,7 @@ import com.talentus.scout.repository.CertificationRequestRepository;
 import com.talentus.scout.repository.TutorLegalConsentRepository;
 import com.talentus.scout.repository.UserRepository;
 import com.talentus.scout.service.mail.EmailService;
+import com.talentus.scout.util.AthleteFieldNormalizer;
 import com.talentus.scout.web.dto.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -129,7 +130,10 @@ public class CertificationService {
         boolean isCompleted = "APPROVED".equalsIgnoreCase(certReq.getStatus()) || certReq.getCompletedAt() != null;
 
         int birthYear = athlete.getBirthDate() != null ? athlete.getBirthDate().getYear() : 0;
-        String category = birthYear > 0 ? "Categoría " + birthYear : "Fútbol Juvenil";
+        String sportDisplay = AthleteFieldNormalizer.getSportDisplayName(athlete.getSportCode());
+        String category = birthYear > 0
+                ? "Categoría " + birthYear
+                : (sportDisplay != null && !sportDisplay.isBlank() ? sportDisplay + " Juvenil" : "Deporte Juvenil");
         String clubName = athlete.getCurrentClub() != null ? athlete.getCurrentClub().getName() : "Agente Libre";
 
         return PublicTokenCertificationResponse.builder()

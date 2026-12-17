@@ -353,7 +353,7 @@ public class EmailService {
                   <h2 style='color: #F59E0B;'>Subsanación Requerida: Baja de Organización Deportiva</h2>
                   <p>Hola %s,</p>
                   <p>Te informamos que la organización deportiva <strong>%s</strong> a la que estabas vinculado ha sido dada de baja en nuestra plataforma.</p>
-                  <p>Para garantizar los estándares de salvaguarda y protección de menores (LOPNNA / FIFA), tu perfil de scout requiere una actualización de credenciales y club activo para continuar con acceso al Directorio de Talentos Juveniles.</p>
+                  <p>Para garantizar los estándares de salvaguarda y protección de menores (LOPNNA Art. 65 y normativas federativas deportivas internacionales aplicables), tu perfil de scout requiere una actualización de credenciales y club activo para continuar con acceso al Directorio de Talentos Juveniles.</p>
                   <p><strong>Detalle:</strong> %s</p>
                   <div style='margin-top: 20px;'>
                     <a href='%s/login' style='background: #3B82F6; color: #FFFFFF; font-weight: bold; padding: 10px 20px; border-radius: 6px; text-decoration: none;'>Iniciar Sesión y Actualizar Perfil</a>
@@ -481,7 +481,7 @@ public class EmailService {
                     </a>
                   </div>
                   <p style='color: #94A3B8; font-size: 12px; line-height: 1.5; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 16px; margin-top: 24px;'>
-                    Talentus Scout es una plataforma de vitrina y directorio deportivo digital. No realizamos intermediación ni representación contractual de futbolistas.
+                    Talentus Scout es una plataforma de vitrina y directorio deportivo digital multideporte. No realizamos intermediación ni representación contractual de atletas en ninguna disciplina deportiva.
                   </p>
                 </div>
                 """, brandingLogoUrl, safeAthlete, safeRecipient, safeAthlete, couponSection, checkoutLink, safeAthlete);

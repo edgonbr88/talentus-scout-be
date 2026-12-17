@@ -357,7 +357,7 @@ public class AthleteCvPdfService {
         Font legalTitleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 7f, COLOR_PITCH_DARK);
         Font legalBodyFont = FontFactory.getFont(FontFactory.HELVETICA, 6.5f, COLOR_TEXT_MUTED);
 
-        Paragraph titlePara = new Paragraph("SALVAGUARDA LEGAL Y PROTECCIÓN INTEGRAL DEL MENOR (FIFA GUARDIANS / NORMATIVA APLICABLE):", legalTitleFont);
+        Paragraph titlePara = new Paragraph("SALVAGUARDA LEGAL Y PROTECCIÓN INTEGRAL DEL MENOR (PROTOCOLOS FEDERATIVOS INTERNACIONALES / NORMATIVA APLICABLE):", legalTitleFont);
         titlePara.setSpacingAfter(2f);
 
         String legalText = "Este documento es expedido exclusivamente con fines deportivos, de visoría y convocatorias formativas. "

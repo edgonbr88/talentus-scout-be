@@ -309,6 +309,41 @@ class EmailServiceTest {
         verify(emails, times(1)).send(captor.capture());
         assertThat(captor.getValue().getHtml()).contains("href='https://talentusscout.com/login'");
         assertThat(captor.getValue().getHtml()).doesNotContain("talentus.app");
+        assertThat(captor.getValue().getHtml()).contains("normativas federativas deportivas internacionales aplicables");
+        assertThat(captor.getValue().getHtml()).doesNotContain("LOPNNA / FIFA");
+    }
+
+    @Test
+    @DisplayName("sendPaymentInvitationEmail y plantilla de verificación deben reflejar alcance multideporte")
+    void testMultisportEmailCopyWithoutFootballOnlyPhrasing() throws Exception {
+        ReflectionTestUtils.setField(emailService, "mailEnabled", true);
+        ReflectionTestUtils.setField(emailService, "apiKey", "re_test_key_12345");
+
+        CreateEmailResponse mockResponse = mock(CreateEmailResponse.class);
+        when(mockResponse.getId()).thenReturn("resend_multisport_123");
+        when(resend.emails()).thenReturn(emails);
+        ArgumentCaptor<CreateEmailOptions> captor = ArgumentCaptor.forClass(CreateEmailOptions.class);
+        when(emails.send(captor.capture())).thenReturn(mockResponse);
+
+        String verificationTemplate = (String) ReflectionTestUtils.getField(emailService, "emailVerificationTemplate");
+        assertThat(verificationTemplate).contains("talento deportivo formativo juvenil");
+        assertThat(verificationTemplate).doesNotContain("fútbol formativo juvenil");
+
+        boolean sent = emailService.sendPaymentInvitationEmail(
+                "tutor@example.com",
+                "Carlos Pérez",
+                "Camila Pérez",
+                "https://talentusscout.com/pagos/123",
+                "CLUB20",
+                "20% de descuento",
+                "31/12/2026"
+        );
+
+        assertThat(sent).isTrue();
+        String html = captor.getValue().getHtml();
+        assertThat(html).contains("directorio deportivo digital multideporte");
+        assertThat(html).contains("atletas en ninguna disciplina deportiva");
+        assertThat(html).doesNotContain("futbolistas");
     }
 
     @Test
