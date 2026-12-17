@@ -219,6 +219,37 @@ class CertificationServiceTest {
     }
 
     @Test
+    @DisplayName("Debe usar la disciplina del atleta como fallback de categoría cuando birthDate es nulo")
+    void getPublicCertificationByToken_NullBirthDate_UsesSportDisplayName() {
+        String token = "tok-volley-fallback";
+        Athlete volleyballAthlete = Athlete.builder()
+                .id(UUID.randomUUID())
+                .firstName("Valeria")
+                .lastName("Rojas")
+                .birthDate(null)
+                .sportCode("VOLLEYBALL")
+                .primaryPosition("Líbero")
+                .tutor(tutor)
+                .build();
+
+        CertificationRequest certReq = CertificationRequest.builder()
+                .id(UUID.randomUUID())
+                .athlete(volleyballAthlete)
+                .badgeType(BadgeType.CLUB_AFFILIATION)
+                .title("Constancia de Club")
+                .tokenHash(token)
+                .tokenExpiresAt(Instant.now().plus(7, ChronoUnit.DAYS))
+                .status("PENDING")
+                .build();
+
+        when(certificationRequestRepository.findByTokenHash(token)).thenReturn(Optional.of(certReq));
+
+        PublicTokenCertificationResponse response = certificationService.getPublicCertificationByToken(token);
+
+        assertThat(response.getAthleteCategory()).isEqualTo("Voleibol Juvenil");
+    }
+
+    @Test
     @DisplayName("Debe lanzar excepción si el token no existe")
     void getPublicCertificationByToken_NotFound_ThrowsException() {
         when(certificationRequestRepository.findByTokenHash("inexistente")).thenReturn(Optional.empty());
