@@ -79,6 +79,28 @@ public class PaymentTransaction {
     @Column(name = "vexpay_sub_method", length = 50)
     private String vexpaySubMethod;
 
+    @Column(name = "country_code", length = 10)
+    private String countryCode;
+
+    @Builder.Default
+    @Column(name = "currency_code", nullable = false, length = 10)
+    private String currencyCode = "USD";
+
+    @Column(name = "amount_clp")
+    private Integer amountClp;
+
+    @Column(name = "clp_exchange_rate", precision = 12, scale = 4)
+    private BigDecimal clpExchangeRate;
+
+    @Column(name = "mp_preapproval_id", length = 120)
+    private String mpPreapprovalId;
+
+    @Column(name = "mp_authorized_payment_id", length = 120)
+    private String mpAuthorizedPaymentId;
+
+    @Column(name = "mp_payment_id", length = 120)
+    private String mpPaymentId;
+
     @Column(name = "applied_subscription_id")
     private UUID appliedSubscriptionId;
 
@@ -125,6 +147,9 @@ public class PaymentTransaction {
         }
         if (this.paymentDate == null) {
             this.paymentDate = LocalDate.now();
+        }
+        if (this.currencyCode == null || this.currencyCode.isBlank()) {
+            this.currencyCode = "USD";
         }
     }
 }

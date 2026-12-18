@@ -43,6 +43,22 @@ public class AthleteSubscription {
     @Column(name = "status", columnDefinition = "subscription_status", nullable = false)
     private SubscriptionStatus status = SubscriptionStatus.ACTIVE;
 
+    @Column(name = "provider", length = 50)
+    private String provider;
+
+    @Column(name = "external_subscription_id", length = 120)
+    private String externalSubscriptionId;
+
+    @Column(name = "external_status", length = 50)
+    private String externalStatus;
+
+    @Builder.Default
+    @Column(name = "auto_renew", nullable = false)
+    private Boolean autoRenew = false;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
 

@@ -43,6 +43,7 @@ public class AdminPaymentService {
     public AdminPaymentSummaryResponse getMetricsSummary() {
         BigDecimal sumUsd = paymentTransactionRepository.sumApprovedUsd();
         BigDecimal sumVes = paymentTransactionRepository.sumApprovedVes();
+        Long sumClp = paymentTransactionRepository.sumApprovedClp();
         long pending = paymentTransactionRepository.countByStatus(PaymentStatus.PENDING_AUDIT);
         long approved = paymentTransactionRepository.countByStatus(PaymentStatus.APPROVED);
         long rejected = paymentTransactionRepository.countByStatus(PaymentStatus.REJECTED);
@@ -50,11 +51,14 @@ public class AdminPaymentService {
         long pagoMovilApproved = paymentTransactionRepository.countByMethodAndStatus(PaymentMethod.PAGO_MOVIL, PaymentStatus.APPROVED);
         long zelleApproved = paymentTransactionRepository.countByMethodAndStatus(PaymentMethod.ZELLE, PaymentStatus.APPROVED);
         long vexpayApproved = paymentTransactionRepository.countByMethodAndStatus(PaymentMethod.VEXPAY, PaymentStatus.APPROVED);
+        long mercadoPagoApproved = paymentTransactionRepository.countByMethodAndStatusIn(
+                PaymentMethod.MERCADO_PAGO, List.of(PaymentStatus.APPROVED, PaymentStatus.AUTO_CONFIRMED));
         long reversedCount = paymentTransactionRepository.countByStatus(PaymentStatus.REVERSED);
 
         return AdminPaymentSummaryResponse.builder()
                 .totalRevenueUsd(sumUsd != null ? sumUsd : BigDecimal.ZERO)
                 .totalRevenueVes(sumVes != null ? sumVes : BigDecimal.ZERO)
+                .totalRevenueClp(sumClp != null ? sumClp : 0L)
                 .pendingAuditCount(pending)
                 .approvedCount(approved)
                 .rejectedCount(rejected)
@@ -62,6 +66,7 @@ public class AdminPaymentService {
                 .pagoMovilApprovedCount(pagoMovilApproved)
                 .zelleApprovedCount(zelleApproved)
                 .vexpayApprovedCount(vexpayApproved)
+                .mercadoPagoApprovedCount(mercadoPagoApproved)
                 .reversedCount(reversedCount)
                 .build();
     }

@@ -21,5 +21,13 @@ public interface AthleteSubscriptionRepository extends JpaRepository<AthleteSubs
 
     List<AthleteSubscription> findByAthleteIdOrderByCreatedAtDesc(UUID athleteId);
 
+    Optional<AthleteSubscription> findByExternalSubscriptionId(String externalSubscriptionId);
+
+    Optional<AthleteSubscription> findFirstByAthleteIdAndProviderAndStatusOrderByEndDateDesc(
+            UUID athleteId,
+            String provider,
+            SubscriptionStatus status
+    );
+
     long countByPlanIdAndStatus(String planId, SubscriptionStatus status);
 }

@@ -87,6 +87,25 @@ talentus:
       reconcile-interval-ms: ${VEXPAY_RECONCILE_INTERVAL_MS:300000}
       reconcile-lookback-hours: ${VEXPAY_RECONCILE_LOOKBACK_HOURS:48}
       livemode: ${VEXPAY_LIVEMODE:false}
+    mercado-pago:
+      api-url: ${MP_API_URL:https://api.mercadopago.com}
+      access-token: ${MP_ACCESS_TOKEN:}
+      webhook-secret: ${MP_WEBHOOK_SECRET:}
+      back-url: ${MP_BACK_URL:${FRONTEND_BASE_URL:http://localhost}/pagos?payment=mp_return}
+      notification-url: ${MP_NOTIFICATION_URL:}
+      fallback-clp-rate: ${MP_FALLBACK_CLP_RATE:1000}
+      min-clp-amount: ${MP_MIN_CLP_AMOUNT:500}
+      reconcile-enabled: ${MP_RECONCILE_ENABLED:true}
+      reconcile-interval-ms: ${MP_RECONCILE_INTERVAL_MS:300000}
+      reconcile-lookback-hours: ${MP_RECONCILE_LOOKBACK_HOURS:72}
+      livemode: ${MP_LIVEMODE:false}
+      sandbox-payer-email: ${MP_SANDBOX_PAYER_EMAIL:}
+  geoip:
+    enabled: ${GEOIP_ENABLED:true}
+    provider-url: ${GEOIP_PROVIDER_URL:https://ipwho.is/{ip}}
+    timeout-ms: ${GEOIP_TIMEOUT_MS:2000}
+    cache-ttl-minutes: ${GEOIP_CACHE_TTL_MINUTES:360}
+    dev-default-country: ${GEOIP_DEV_DEFAULT_COUNTRY:CL}
   oauth:
     mock-enabled: ${OAUTH_MOCK_ENABLED:true}
     verify-signature: ${OAUTH_VERIFY_SIGNATURE:true}

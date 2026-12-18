@@ -5,10 +5,14 @@ import com.talentus.scout.domain.enums.UserRole;
 import com.talentus.scout.repository.UserRepository;
 import com.talentus.scout.service.payment.BcvRateService;
 import com.talentus.scout.service.payment.BinancePayService;
+import com.talentus.scout.service.payment.DiscountCodeService;
+import com.talentus.scout.service.payment.IpGeolocationService;
+import com.talentus.scout.service.payment.MercadoPagoSubscriptionService;
 import com.talentus.scout.service.payment.PaymentConfigService;
 import com.talentus.scout.service.payment.PaymentService;
 import com.talentus.scout.service.payment.VexPayService;
 import com.talentus.scout.web.dto.*;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,8 +38,10 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final BinancePayService binancePayService;
     private final VexPayService vexPayService;
+    private final MercadoPagoSubscriptionService mercadoPagoSubscriptionService;
+    private final IpGeolocationService ipGeolocationService;
     private final UserRepository userRepository;
-    private final com.talentus.scout.service.payment.DiscountCodeService discountCodeService;
+    private final DiscountCodeService discountCodeService;
 
     @PostMapping("/coupons/validate")
     public ResponseEntity<ValidateCouponResponse> validateCoupon(
@@ -58,8 +64,9 @@ public class PaymentController {
     }
 
     @GetMapping("/config")
-    public ResponseEntity<PaymentConfigResponse> getPaymentConfig() {
-        return ResponseEntity.ok(paymentConfigService.getPaymentConfig());
+    public ResponseEntity<PaymentConfigResponse> getPaymentConfig(HttpServletRequest request) {
+        String countryCode = ipGeolocationService.resolveCountryCode(request);
+        return ResponseEntity.ok(paymentConfigService.getPaymentConfig(countryCode));
     }
 
     @GetMapping("/bcv-rate")
@@ -213,5 +220,59 @@ public class PaymentController {
             @RequestHeader(value = "VexPay-Event-Id", required = false) String eventId
     ) {
         return ResponseEntity.ok(vexPayService.handleWebhook(rawBody, signature, eventId));
+    }
+
+    // --- Integración Mercado Pago Suscripciones Chile (TS-99) ---
+
+    @PostMapping("/mercado-pago/subscriptions")
+    @PreAuthorize("hasAnyRole('TUTOR', 'ATHLETE', 'ADMIN')")
+    public ResponseEntity<CreateMercadoPagoSubscriptionResponse> createMercadoPagoSubscription(
+            Authentication authentication,
+            HttpServletRequest httpRequest,
+            @Valid @RequestBody CreateMercadoPagoSubscriptionRequest request
+    ) {
+        User user = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+        boolean isAdmin = user.getRole() == UserRole.ADMIN;
+        String detectedCountry = ipGeolocationService.resolveCountryCode(httpRequest);
+        CreateMercadoPagoSubscriptionResponse response = mercadoPagoSubscriptionService.createSubscription(
+                user.getId(), isAdmin, detectedCountry, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/mercado-pago/subscriptions/{preapprovalId}/verify")
+    @PreAuthorize("hasAnyRole('TUTOR', 'ATHLETE', 'ADMIN')")
+    public ResponseEntity<MercadoPagoSubscriptionVerifyResponse> verifyMercadoPagoSubscription(
+            Authentication authentication,
+            @PathVariable String preapprovalId
+    ) {
+        User user = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+        boolean isAdmin = user.getRole() == UserRole.ADMIN;
+        return ResponseEntity.ok(mercadoPagoSubscriptionService.verifySubscription(preapprovalId, user.getId(), isAdmin));
+    }
+
+    @PostMapping("/mercado-pago/subscriptions/{athleteId}/cancel")
+    @PreAuthorize("hasAnyRole('TUTOR', 'ATHLETE', 'ADMIN')")
+    public ResponseEntity<CancelAutoRenewalResponse> cancelMercadoPagoAutoRenewal(
+            Authentication authentication,
+            @PathVariable UUID athleteId
+    ) {
+        User user = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+        boolean isAdmin = user.getRole() == UserRole.ADMIN;
+        return ResponseEntity.ok(mercadoPagoSubscriptionService.cancelAutoRenewal(athleteId, user.getId(), isAdmin));
+    }
+
+    @PostMapping("/mercado-pago/webhook")
+    public ResponseEntity<Map<String, Object>> handleMercadoPagoWebhook(
+            @RequestBody(required = false) String rawBody,
+            @RequestHeader(value = "x-signature", required = false) String xSignature,
+            @RequestHeader(value = "x-request-id", required = false) String xRequestId,
+            @RequestParam(value = "data.id", required = false) String queryDataId,
+            @RequestParam(value = "type", required = false) String queryType
+    ) {
+        return ResponseEntity.ok(mercadoPagoSubscriptionService.handleWebhook(
+                rawBody, xSignature, xRequestId, queryDataId, queryType));
     }
 }

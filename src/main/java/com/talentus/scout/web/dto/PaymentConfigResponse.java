@@ -40,6 +40,13 @@ public class PaymentConfigResponse {
     private Boolean vexpayEnabled = true;
     @Builder.Default
     private Boolean vexpayConfigured = false;
+    private String detectedCountryCode;
+    private String detectedCountryName;
+    @Builder.Default
+    private Boolean mercadoPagoEnabled = false;
+    @Builder.Default
+    private Boolean mercadoPagoConfigured = false;
+    private BigDecimal clpFallbackRate;
 
     public String getRecipientBank() {
         return bankName;

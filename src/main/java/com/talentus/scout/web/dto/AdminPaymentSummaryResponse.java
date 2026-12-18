@@ -19,5 +19,7 @@ public class AdminPaymentSummaryResponse {
     private long pagoMovilApprovedCount;
     private long zelleApprovedCount;
     private long vexpayApprovedCount;
+    private long mercadoPagoApprovedCount;
     private long reversedCount;
+    private long totalRevenueClp;
 }

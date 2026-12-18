@@ -8,6 +8,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -48,4 +50,17 @@ public class UpdatePaymentGatewaySettingsRequest {
 
     @Builder.Default
     private Boolean vexpayEnabled = true;
+
+    @Builder.Default
+    private Boolean mercadoPagoEnabled = true;
+
+    private List<String> pagoMovilCountries;
+
+    private List<String> vexpayCountries;
+
+    private List<String> zelleCountries;
+
+    private List<String> binanceCountries;
+
+    private List<String> mercadoPagoCountries;
 }

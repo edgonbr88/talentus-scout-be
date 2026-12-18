@@ -81,6 +81,30 @@ public class PaymentGatewaySetting {
     @Builder.Default
     private Boolean vexpayEnabled = true;
 
+    @Column(name = "pago_movil_countries", nullable = false, length = 255)
+    @Builder.Default
+    private String pagoMovilCountries = "VE";
+
+    @Column(name = "vexpay_countries", nullable = false, length = 255)
+    @Builder.Default
+    private String vexpayCountries = "VE";
+
+    @Column(name = "zelle_countries", nullable = false, length = 255)
+    @Builder.Default
+    private String zelleCountries = "VE";
+
+    @Column(name = "binance_countries", nullable = false, length = 255)
+    @Builder.Default
+    private String binanceCountries = "ALL";
+
+    @Column(name = "mercado_pago_enabled", nullable = false)
+    @Builder.Default
+    private Boolean mercadoPagoEnabled = true;
+
+    @Column(name = "mercado_pago_countries", nullable = false, length = 255)
+    @Builder.Default
+    private String mercadoPagoCountries = "CL";
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;

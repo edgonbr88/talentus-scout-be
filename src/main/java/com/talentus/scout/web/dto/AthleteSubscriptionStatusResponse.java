@@ -25,4 +25,9 @@ public class AthleteSubscriptionStatusResponse {
     private Long daysRemaining;
     private boolean canAccessRadar;
     private boolean visibleInScoutDirectory;
+    private String provider;
+    private boolean autoRenew;
+    private String externalStatus;
+    private Instant cancelledAt;
+    private boolean canCancelRenewal;
 }

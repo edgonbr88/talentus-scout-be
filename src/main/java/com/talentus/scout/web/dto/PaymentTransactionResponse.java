@@ -45,4 +45,10 @@ public class PaymentTransactionResponse {
     private String tutorPhone;
     private String discountCode;
     private BigDecimal discountAmountUsd;
+    private String countryCode;
+    private String currencyCode;
+    private Integer amountClp;
+    private BigDecimal clpExchangeRate;
+    private String mpPreapprovalId;
+    private String mpPaymentId;
 }
