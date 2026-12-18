@@ -24,6 +24,7 @@ public class MercadoPagoProperties {
     private long reconcileIntervalMs = 300000L;
     private long reconcileLookbackHours = 72L;
     private boolean livemode = false;
+    private String sandboxPayerEmail = "";
 
     public boolean isConfigured() {
         return accessToken != null && !accessToken.isBlank();

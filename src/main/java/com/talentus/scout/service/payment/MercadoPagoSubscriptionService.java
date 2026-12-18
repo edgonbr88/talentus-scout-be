@@ -307,7 +307,7 @@ public class MercadoPagoSubscriptionService {
         Map<String, Object> payload = new HashMap<>();
         payload.put("reason", buildPreapprovalReason(plan, athlete));
         payload.put("external_reference", savedTx.getId().toString());
-        payload.put("payer_email", payerUser.getEmail());
+        payload.put("payer_email", resolvePayerEmail(payerUser));
         payload.put("auto_recurring", autoRecurring);
         payload.put("back_url", backUrl);
         payload.put("status", "pending");
@@ -983,6 +983,15 @@ public class MercadoPagoSubscriptionService {
             return base;
         }
         return base.substring(0, MAX_REASON_LENGTH).trim();
+    }
+
+    String resolvePayerEmail(User payerUser) {
+        if (!properties.isEffectiveLivemode()
+                && properties.getSandboxPayerEmail() != null
+                && !properties.getSandboxPayerEmail().isBlank()) {
+            return properties.getSandboxPayerEmail().trim();
+        }
+        return payerUser.getEmail();
     }
 
     private String firstNonBlank(String... values) {

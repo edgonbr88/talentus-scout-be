@@ -416,6 +416,16 @@ class MercadoPagoSubscriptionServiceTest {
         assertThat(reason.length()).isLessThanOrEqualTo(60);
     }
 
+    @Test
+    void resolvePayerEmail_usesSandboxOverrideOnlyWhenNotLivemode() {
+        properties.setAccessToken("TEST-12345");
+        properties.setSandboxPayerEmail("test_user_999@testuser.com");
+        assertThat(service.resolvePayerEmail(tutor)).isEqualTo("test_user_999@testuser.com");
+
+        properties.setAccessToken("APP_USR-live-token");
+        assertThat(service.resolvePayerEmail(tutor)).isEqualTo(tutor.getEmail());
+    }
+
     private String signHmac(String data, String secret) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
