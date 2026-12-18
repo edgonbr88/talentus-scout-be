@@ -75,6 +75,7 @@ public class MercadoPagoSubscriptionService {
 
     public static final String PROVIDER_MERCADO_PAGO = "MERCADO_PAGO";
     private static final String CURRENCY_CLP = "CLP";
+    private static final int MAX_REASON_LENGTH = 60;
 
     private final MercadoPagoProperties properties;
     private final RestTemplate restTemplate;
@@ -304,7 +305,7 @@ public class MercadoPagoSubscriptionService {
         autoRecurring.put("currency_id", CURRENCY_CLP);
 
         Map<String, Object> payload = new HashMap<>();
-        payload.put("reason", "Talentus Scout — " + plan.getName() + " (" + athlete.getFirstName() + " " + athlete.getLastName() + ")");
+        payload.put("reason", buildPreapprovalReason(plan, athlete));
         payload.put("external_reference", savedTx.getId().toString());
         payload.put("payer_email", payerUser.getEmail());
         payload.put("auto_recurring", autoRecurring);
@@ -908,13 +909,18 @@ public class MercadoPagoSubscriptionService {
             ResponseEntity<String> response = restTemplate.exchange(url, method, entity, String.class);
             return parseJsonQuietly(response.getBody());
         } catch (HttpStatusCodeException ex) {
+            String rawErrorBody = ex.getResponseBodyAsString();
             log.warn("Error HTTP de Mercado Pago ({} {}): status={}, body={}",
-                    method, path, ex.getStatusCode(), ex.getResponseBodyAsString());
+                    method, path, ex.getStatusCode(), rawErrorBody);
             HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+            String providerMsg = parseJsonQuietly(rawErrorBody).path("message").asText("");
+            String detailMessage = providerMsg.isBlank()
+                    ? "Error comunicándose con Mercado Pago: " + ex.getStatusCode().value()
+                    : "Error comunicándose con Mercado Pago (" + ex.getStatusCode().value() + "): " + providerMsg;
             throw new MercadoPagoApiException(
                     status != null ? status : HttpStatus.BAD_GATEWAY,
                     "MP_API_ERROR",
-                    "Error comunicándose con Mercado Pago: " + ex.getStatusCode().value(),
+                    detailMessage,
                     ex
             );
         } catch (ResourceAccessException ex) {
@@ -950,6 +956,33 @@ public class MercadoPagoSubscriptionService {
         } catch (Exception ex) {
             log.warn("No se pudo enviar notificación de pago Mercado Pago: {}", ex.getMessage());
         }
+    }
+
+    String buildPreapprovalReason(SubscriptionPlan plan, Athlete athlete) {
+        String planName = plan.getName() != null ? plan.getName().trim() : "Plan Pro";
+        String firstName = athlete.getFirstName() != null ? athlete.getFirstName().trim() : "";
+        String lastName = athlete.getLastName() != null ? athlete.getLastName().trim() : "";
+        String fullName = (firstName + " " + lastName).trim();
+
+        String candidate = fullName.isEmpty()
+                ? "Talentus Scout - " + planName
+                : "Talentus Scout - " + planName + " (" + fullName + ")";
+        if (candidate.length() <= MAX_REASON_LENGTH) {
+            return candidate;
+        }
+
+        String shorter = firstName.isEmpty()
+                ? "Talentus - " + planName
+                : "Talentus - " + planName + " (" + firstName + ")";
+        if (shorter.length() <= MAX_REASON_LENGTH) {
+            return shorter;
+        }
+
+        String base = "Talentus Scout - " + planName;
+        if (base.length() <= MAX_REASON_LENGTH) {
+            return base;
+        }
+        return base.substring(0, MAX_REASON_LENGTH).trim();
     }
 
     private String firstNonBlank(String... values) {

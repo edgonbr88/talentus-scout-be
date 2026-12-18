@@ -399,6 +399,23 @@ class MercadoPagoSubscriptionServiceTest {
         assertThat(pendingTx.getStatus()).isEqualTo(PaymentStatus.AUTO_CONFIRMED);
     }
 
+    @Test
+    void buildPreapprovalReason_neverExceedsMercadoPago60CharLimit() {
+        SubscriptionPlan longPlan = SubscriptionPlan.builder()
+                .id("PRO_ANNUAL")
+                .name("Plan Pro Profesional Temporada Completa Juvenil")
+                .build();
+        Athlete longAthlete = Athlete.builder()
+                .firstName("Alejandro Sebastián")
+                .lastName("Rodríguez Hernández")
+                .build();
+
+        String reason = service.buildPreapprovalReason(longPlan, longAthlete);
+
+        assertThat(reason).isNotBlank();
+        assertThat(reason.length()).isLessThanOrEqualTo(60);
+    }
+
     private String signHmac(String data, String secret) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
