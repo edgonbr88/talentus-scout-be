@@ -339,6 +339,8 @@ public class PaymentService {
         if (activeSub.isPresent() && activeSub.get().getEndDate().isAfter(now)) {
             AthleteSubscription sub = activeSub.get();
             long daysRemaining = Math.max(0, Duration.between(now, sub.getEndDate()).toDays());
+            boolean isMpAutoRenew = MercadoPagoSubscriptionService.PROVIDER_MERCADO_PAGO.equals(sub.getProvider())
+                    && Boolean.TRUE.equals(sub.getAutoRenew());
             return AthleteSubscriptionStatusResponse.builder()
                     .athleteId(athlete.getId())
                     .athleteName(athlete.getFirstName() + " " + athlete.getLastName())
@@ -350,6 +352,11 @@ public class PaymentService {
                     .daysRemaining(daysRemaining)
                     .canAccessRadar(true)
                     .visibleInScoutDirectory(true)
+                    .provider(sub.getProvider())
+                    .autoRenew(Boolean.TRUE.equals(sub.getAutoRenew()))
+                    .externalStatus(sub.getExternalStatus())
+                    .cancelledAt(sub.getCancelledAt())
+                    .canCancelRenewal(isMpAutoRenew)
                     .build();
         }
 
@@ -417,6 +424,12 @@ public class PaymentService {
                 .tutorPhone(tutorPhone)
                 .discountCode(tx.getDiscountCode() != null ? tx.getDiscountCode().getCode() : null)
                 .discountAmountUsd(tx.getDiscountAmountUsd())
+                .countryCode(tx.getCountryCode())
+                .currencyCode(tx.getCurrencyCode())
+                .amountClp(tx.getAmountClp())
+                .clpExchangeRate(tx.getClpExchangeRate())
+                .mpPreapprovalId(tx.getMpPreapprovalId())
+                .mpPaymentId(tx.getMpPaymentId())
                 .build();
     }
 }

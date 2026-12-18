@@ -33,6 +33,12 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
     Optional<PaymentTransaction> findByVexpayPaymentId(String vexpayPaymentId);
 
+    Optional<PaymentTransaction> findFirstByMpPreapprovalIdOrderByCreatedAtDesc(String mpPreapprovalId);
+
+    boolean existsByMpAuthorizedPaymentId(String mpAuthorizedPaymentId);
+
+    boolean existsByMpPaymentId(String mpPaymentId);
+
     List<PaymentTransaction> findByMethodAndStatusAndCreatedAtAfterOrderByCreatedAtAsc(
             PaymentMethod method,
             PaymentStatus status,
@@ -55,9 +61,14 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
     long countByMethodAndStatus(PaymentMethod method, PaymentStatus status);
 
-    @Query("SELECT COALESCE(SUM(pt.amountUsd), 0) FROM PaymentTransaction pt WHERE pt.status = 'APPROVED'")
+    long countByMethodAndStatusIn(PaymentMethod method, List<PaymentStatus> statuses);
+
+    @Query("SELECT COALESCE(SUM(pt.amountUsd), 0) FROM PaymentTransaction pt WHERE pt.status IN ('APPROVED', 'AUTO_CONFIRMED')")
     BigDecimal sumApprovedUsd();
 
-    @Query("SELECT COALESCE(SUM(pt.amountVes), 0) FROM PaymentTransaction pt WHERE pt.status = 'APPROVED' AND pt.amountVes IS NOT NULL")
+    @Query("SELECT COALESCE(SUM(pt.amountVes), 0) FROM PaymentTransaction pt WHERE pt.status IN ('APPROVED', 'AUTO_CONFIRMED') AND pt.amountVes IS NOT NULL")
     BigDecimal sumApprovedVes();
+
+    @Query("SELECT COALESCE(SUM(pt.amountClp), 0) FROM PaymentTransaction pt WHERE pt.status IN ('APPROVED', 'AUTO_CONFIRMED') AND pt.amountClp IS NOT NULL")
+    Long sumApprovedClp();
 }

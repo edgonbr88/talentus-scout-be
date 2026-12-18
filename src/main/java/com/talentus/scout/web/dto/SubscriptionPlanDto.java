@@ -21,4 +21,10 @@ public class SubscriptionPlanDto {
     private Integer maxVideos;
     private Boolean hasRadarViews;
     private Boolean hasPdfCv;
+    private String countryCode;
+    private String currencyCode;
+    private BigDecimal localPrice;
+    private Integer priceClp;
+    private Boolean usingFallbackRate;
+    private BigDecimal clpExchangeRate;
 }

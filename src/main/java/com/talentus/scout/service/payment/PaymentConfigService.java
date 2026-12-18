@@ -1,19 +1,32 @@
 package com.talentus.scout.service.payment;
 
+import com.talentus.scout.config.MercadoPagoProperties;
 import com.talentus.scout.config.VexPayProperties;
 import com.talentus.scout.domain.entity.PaymentGatewaySetting;
 import com.talentus.scout.domain.entity.SubscriptionPlan;
+import com.talentus.scout.domain.entity.SubscriptionPlanCountry;
 import com.talentus.scout.repository.PaymentGatewaySettingRepository;
+import com.talentus.scout.repository.SubscriptionPlanCountryRepository;
 import com.talentus.scout.repository.SubscriptionPlanRepository;
-import com.talentus.scout.web.dto.*;
+import com.talentus.scout.web.dto.BcvRateResponse;
+import com.talentus.scout.web.dto.PaymentConfigResponse;
+import com.talentus.scout.web.dto.PaymentGatewaySettingsDto;
+import com.talentus.scout.web.dto.SubscriptionPlanDto;
+import com.talentus.scout.web.dto.UpdatePaymentGatewaySettingsRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -22,8 +35,11 @@ public class PaymentConfigService {
 
     private final BcvRateService bcvRateService;
     private final SubscriptionPlanRepository subscriptionPlanRepository;
+    private final SubscriptionPlanCountryRepository subscriptionPlanCountryRepository;
     private final PaymentGatewaySettingRepository paymentGatewaySettingRepository;
     private final VexPayProperties vexPayProperties;
+    private final MercadoPagoProperties mercadoPagoProperties;
+    private final IpGeolocationService ipGeolocationService;
 
     @Value("${talentus.payments.pago-movil.bank-name:Banco Nacional de Crédito (BNC)}")
     private String defaultBankName;
@@ -60,33 +76,73 @@ public class PaymentConfigService {
 
     @Transactional(readOnly = true)
     public PaymentConfigResponse getPaymentConfig() {
-        BcvRateResponse bcv = bcvRateService.getOfficialRate();
+        return getPaymentConfig("VE");
+    }
 
-        List<SubscriptionPlanDto> plans = subscriptionPlanRepository.findAllByIsActiveTrue().stream()
-                .map(this::mapToDto)
-                .toList();
+    @Transactional(readOnly = true)
+    public PaymentConfigResponse getPaymentConfig(String detectedCountryCode) {
+        String country = (detectedCountryCode == null || detectedCountryCode.isBlank())
+                ? IpGeolocationService.COUNTRY_GLOBAL
+                : detectedCountryCode.trim().toUpperCase(Locale.ROOT);
+
+        BcvRateResponse bcv = bcvRateService.getOfficialRate();
+        BigDecimal fallbackClpRate = resolveFallbackClpRate();
+
+        List<SubscriptionPlan> activePlans = subscriptionPlanRepository.findAllByIsActiveTrue();
+        List<String> planIds = activePlans.stream().map(SubscriptionPlan::getId).toList();
+        Map<String, List<SubscriptionPlanCountry>> configsByPlan = planIds.isEmpty()
+                ? Map.of()
+                : subscriptionPlanCountryRepository.findByPlanIdIn(planIds).stream()
+                        .collect(Collectors.groupingBy(c -> c.getPlan().getId()));
+
+        List<SubscriptionPlanDto> plans = new ArrayList<>();
+        for (SubscriptionPlan plan : activePlans) {
+            Optional<SubscriptionPlanCountry> matchedConfig = resolvePlanCountryConfig(
+                    configsByPlan.getOrDefault(plan.getId(), List.of()),
+                    country
+            );
+            if (matchedConfig.isPresent()) {
+                plans.add(mapToDto(plan, matchedConfig.get(), country, fallbackClpRate));
+            }
+        }
 
         Optional<PaymentGatewaySetting> settingOpt = paymentGatewaySettingRepository.findSingleton();
 
-        boolean pmEnabled = settingOpt.map(PaymentGatewaySetting::getPagoMovilEnabled).orElse(true);
+        boolean rawPmEnabled = settingOpt.map(PaymentGatewaySetting::getPagoMovilEnabled).orElse(true);
+        String pmCountries = settingOpt.map(PaymentGatewaySetting::getPagoMovilCountries).orElse("VE");
+        boolean pmEnabled = rawPmEnabled && ipGeolocationService.isCountryAllowed(pmCountries, country);
+
         String bank = settingOpt.map(PaymentGatewaySetting::getPagoMovilBank).orElse(defaultBankName);
         String phone = settingOpt.map(PaymentGatewaySetting::getPagoMovilPhone).orElse(defaultPhoneNumber);
         String idNum = settingOpt.map(PaymentGatewaySetting::getPagoMovilIdNumber).orElse(defaultIdNumber);
         String holder = settingOpt.map(PaymentGatewaySetting::getPagoMovilAccountHolder).orElse(defaultAccountHolder);
 
-        boolean binanceEnabled = settingOpt.map(PaymentGatewaySetting::getBinanceManualEnabled).orElse(true);
+        boolean rawBinanceEnabled = settingOpt.map(PaymentGatewaySetting::getBinanceManualEnabled).orElse(true);
+        String binanceCountries = settingOpt.map(PaymentGatewaySetting::getBinanceCountries).orElse(IpGeolocationService.COUNTRY_ALL);
+        boolean binanceEnabled = rawBinanceEnabled && ipGeolocationService.isCountryAllowed(binanceCountries, country);
+
         String payId = settingOpt.map(PaymentGatewaySetting::getBinancePayId).orElse(defaultBinancePayId);
         String wallet = settingOpt.map(PaymentGatewaySetting::getBinanceWalletAddress).orElse(defaultBinanceWalletAddress);
         String network = settingOpt.map(PaymentGatewaySetting::getBinanceNetwork).orElse(defaultBinanceNetwork);
         String qrUrl = settingOpt.map(PaymentGatewaySetting::getBinanceQrImageUrl).orElse(defaultBinanceQrImageUrl);
 
-        boolean zelleEnabled = settingOpt.map(PaymentGatewaySetting::getZelleEnabled).orElse(true);
+        boolean rawZelleEnabled = settingOpt.map(PaymentGatewaySetting::getZelleEnabled).orElse(true);
+        String zelleCountries = settingOpt.map(PaymentGatewaySetting::getZelleCountries).orElse("VE");
+        boolean zelleEnabled = rawZelleEnabled && ipGeolocationService.isCountryAllowed(zelleCountries, country);
+
         String zelleEmail = settingOpt.map(PaymentGatewaySetting::getZelleEmail).orElse(defaultZelleEmail);
         String zelleHolder = settingOpt.map(PaymentGatewaySetting::getZelleAccountHolder).orElse(defaultZelleAccountHolder);
         String zelleQrUrl = settingOpt.map(PaymentGatewaySetting::getZelleQrImageUrl).orElse(defaultZelleQrImageUrl);
 
-        boolean vexpayEnabled = settingOpt.map(s -> s.getVexpayEnabled() != null ? s.getVexpayEnabled() : true).orElse(true);
+        boolean rawVexpayEnabled = settingOpt.map(s -> s.getVexpayEnabled() != null ? s.getVexpayEnabled() : true).orElse(true);
+        String vexpayCountries = settingOpt.map(PaymentGatewaySetting::getVexpayCountries).orElse("VE");
+        boolean vexpayEnabled = rawVexpayEnabled && ipGeolocationService.isCountryAllowed(vexpayCountries, country);
         boolean vexpayConfigured = vexPayProperties.isConfigured();
+
+        boolean rawMpEnabled = settingOpt.map(s -> s.getMercadoPagoEnabled() != null ? s.getMercadoPagoEnabled() : true).orElse(true);
+        String mpCountries = settingOpt.map(PaymentGatewaySetting::getMercadoPagoCountries).orElse("CL");
+        boolean mpEnabled = rawMpEnabled && ipGeolocationService.isCountryAllowed(mpCountries, country);
+        boolean mpConfigured = mercadoPagoProperties.isConfigured();
 
         return PaymentConfigResponse.builder()
                 .bcvRate(bcv.getRate())
@@ -108,6 +164,11 @@ public class PaymentConfigService {
                 .zelleQrImageUrl(zelleQrUrl != null && !zelleQrUrl.isBlank() ? zelleQrUrl : null)
                 .vexpayEnabled(vexpayEnabled)
                 .vexpayConfigured(vexpayConfigured)
+                .detectedCountryCode(country)
+                .detectedCountryName(ipGeolocationService.getCountryDisplayName(country))
+                .mercadoPagoEnabled(mpEnabled)
+                .mercadoPagoConfigured(mpConfigured)
+                .clpFallbackRate(fallbackClpRate)
                 .build();
     }
 
@@ -152,6 +213,25 @@ public class PaymentConfigService {
         if (request.getVexpayEnabled() != null) {
             setting.setVexpayEnabled(request.getVexpayEnabled());
         }
+        if (request.getMercadoPagoEnabled() != null) {
+            setting.setMercadoPagoEnabled(request.getMercadoPagoEnabled());
+        }
+
+        if (request.getPagoMovilCountries() != null) {
+            setting.setPagoMovilCountries(ipGeolocationService.normalizeAndValidateCountryList(request.getPagoMovilCountries(), "Pago Móvil"));
+        }
+        if (request.getVexpayCountries() != null) {
+            setting.setVexpayCountries(ipGeolocationService.normalizeAndValidateCountryList(request.getVexpayCountries(), "VexPay"));
+        }
+        if (request.getZelleCountries() != null) {
+            setting.setZelleCountries(ipGeolocationService.normalizeAndValidateCountryList(request.getZelleCountries(), "Zelle"));
+        }
+        if (request.getBinanceCountries() != null) {
+            setting.setBinanceCountries(ipGeolocationService.normalizeAndValidateCountryList(request.getBinanceCountries(), "Binance / USDT"));
+        }
+        if (request.getMercadoPagoCountries() != null) {
+            setting.setMercadoPagoCountries(ipGeolocationService.normalizeAndValidateCountryList(request.getMercadoPagoCountries(), "Mercado Pago"));
+        }
 
         PaymentGatewaySetting saved = paymentGatewaySettingRepository.save(setting);
         log.info("Payment gateway settings updated successfully by administrator: ID={}", saved.getId());
@@ -178,6 +258,28 @@ public class PaymentConfigService {
         return mapToGatewayDto(saved);
     }
 
+    private Optional<SubscriptionPlanCountry> resolvePlanCountryConfig(List<SubscriptionPlanCountry> configs, String country) {
+        if (configs == null || configs.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<SubscriptionPlanCountry> exact = configs.stream()
+                .filter(c -> Boolean.TRUE.equals(c.getIsActive()))
+                .filter(c -> country.equalsIgnoreCase(c.getCountryCode()))
+                .findFirst();
+        if (exact.isPresent()) {
+            return exact;
+        }
+        return configs.stream()
+                .filter(c -> Boolean.TRUE.equals(c.getIsActive()))
+                .filter(c -> IpGeolocationService.COUNTRY_ALL.equalsIgnoreCase(c.getCountryCode()))
+                .findFirst();
+    }
+
+    private BigDecimal resolveFallbackClpRate() {
+        BigDecimal rate = mercadoPagoProperties.getFallbackClpRate();
+        return (rate != null && rate.compareTo(BigDecimal.ZERO) > 0) ? rate : BigDecimal.valueOf(950);
+    }
+
     private PaymentGatewaySetting createDefaultSetting() {
         PaymentGatewaySetting defaultSetting = PaymentGatewaySetting.builder()
                 .pagoMovilEnabled(true)
@@ -185,16 +287,22 @@ public class PaymentConfigService {
                 .pagoMovilPhone(defaultPhoneNumber)
                 .pagoMovilIdNumber(defaultIdNumber)
                 .pagoMovilAccountHolder(defaultAccountHolder)
+                .pagoMovilCountries("VE")
                 .binanceManualEnabled(true)
                 .binancePayId(defaultBinancePayId)
                 .binanceWalletAddress(defaultBinanceWalletAddress)
                 .binanceNetwork(defaultBinanceNetwork)
                 .binanceQrImageUrl(defaultBinanceQrImageUrl)
+                .binanceCountries(IpGeolocationService.COUNTRY_ALL)
                 .zelleEnabled(true)
                 .zelleEmail(defaultZelleEmail)
                 .zelleAccountHolder(defaultZelleAccountHolder)
                 .zelleQrImageUrl(defaultZelleQrImageUrl != null && !defaultZelleQrImageUrl.isBlank() ? defaultZelleQrImageUrl : null)
+                .zelleCountries("VE")
                 .vexpayEnabled(true)
+                .vexpayCountries("VE")
+                .mercadoPagoEnabled(true)
+                .mercadoPagoCountries("CL")
                 .build();
         return paymentGatewaySettingRepository.save(defaultSetting);
     }
@@ -219,11 +327,44 @@ public class PaymentConfigService {
                 .vexpayEnabled(s.getVexpayEnabled() != null ? s.getVexpayEnabled() : true)
                 .vexpayConfigured(vexPayProperties.isConfigured())
                 .vexpayLivemode(vexPayProperties.isEffectiveLivemode())
+                .mercadoPagoEnabled(s.getMercadoPagoEnabled() != null ? s.getMercadoPagoEnabled() : true)
+                .mercadoPagoConfigured(mercadoPagoProperties.isConfigured())
+                .mercadoPagoLivemode(mercadoPagoProperties.isEffectiveLivemode())
+                .pagoMovilCountries(ipGeolocationService.parseCountryList(s.getPagoMovilCountries() != null ? s.getPagoMovilCountries() : "VE"))
+                .vexpayCountries(ipGeolocationService.parseCountryList(s.getVexpayCountries() != null ? s.getVexpayCountries() : "VE"))
+                .zelleCountries(ipGeolocationService.parseCountryList(s.getZelleCountries() != null ? s.getZelleCountries() : "VE"))
+                .binanceCountries(ipGeolocationService.parseCountryList(s.getBinanceCountries() != null ? s.getBinanceCountries() : IpGeolocationService.COUNTRY_ALL))
+                .mercadoPagoCountries(ipGeolocationService.parseCountryList(s.getMercadoPagoCountries() != null ? s.getMercadoPagoCountries() : "CL"))
                 .updatedAt(s.getUpdatedAt())
                 .build();
     }
 
-    private SubscriptionPlanDto mapToDto(SubscriptionPlan plan) {
+    private SubscriptionPlanDto mapToDto(
+            SubscriptionPlan plan,
+            SubscriptionPlanCountry config,
+            String detectedCountry,
+            BigDecimal fallbackClpRate
+    ) {
+        String currency = config.getCurrencyCode() != null ? config.getCurrencyCode().toUpperCase(Locale.ROOT) : "USD";
+        boolean isClp = "CLP".equals(currency) || "CL".equalsIgnoreCase(detectedCountry);
+
+        Integer priceClp = null;
+        boolean usingFallback = false;
+        BigDecimal effectiveLocalPrice = config.getLocalPrice();
+
+        if (isClp) {
+            if (effectiveLocalPrice != null && effectiveLocalPrice.compareTo(BigDecimal.ZERO) > 0) {
+                priceClp = effectiveLocalPrice.setScale(0, RoundingMode.HALF_UP).intValue();
+            } else {
+                priceClp = plan.getPriceUsd().multiply(fallbackClpRate).setScale(0, RoundingMode.HALF_UP).intValue();
+                effectiveLocalPrice = BigDecimal.valueOf(priceClp);
+                usingFallback = true;
+            }
+            currency = "CLP";
+        } else if (effectiveLocalPrice == null) {
+            effectiveLocalPrice = plan.getPriceUsd();
+        }
+
         return SubscriptionPlanDto.builder()
                 .id(plan.getId())
                 .name(plan.getName())
@@ -232,6 +373,12 @@ public class PaymentConfigService {
                 .maxVideos(plan.getMaxVideos())
                 .hasRadarViews(plan.getHasRadarViews())
                 .hasPdfCv(plan.getHasPdfCv())
+                .countryCode(config.getCountryCode())
+                .currencyCode(currency)
+                .localPrice(effectiveLocalPrice)
+                .priceClp(priceClp)
+                .usingFallbackRate(usingFallback)
+                .clpExchangeRate(isClp ? fallbackClpRate : null)
                 .build();
     }
 }

@@ -1,9 +1,11 @@
 package com.talentus.scout.web.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Getter
 @Setter
@@ -36,4 +38,7 @@ public class UpdateSubscriptionPlanRequest {
 
     @NotNull(message = "El estado de activación es obligatorio")
     private Boolean isActive;
+
+    @Valid
+    private List<SubscriptionPlanCountryDto> countryConfigs;
 }

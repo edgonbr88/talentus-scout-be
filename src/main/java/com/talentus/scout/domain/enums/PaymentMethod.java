@@ -5,6 +5,7 @@ public enum PaymentMethod {
     BINANCE_PAY,
     ZELLE,
     VEXPAY,
+    MERCADO_PAGO,
     ZINLI_WALLY_ZELLE,
     STRIPE,
     DISCOUNT_CODE

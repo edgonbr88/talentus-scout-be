@@ -1,9 +1,11 @@
 package com.talentus.scout.web.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Getter
 @Setter
@@ -41,4 +43,7 @@ public class CreateSubscriptionPlanRequest {
 
     @Builder.Default
     private Boolean isActive = true;
+
+    @Valid
+    private List<SubscriptionPlanCountryDto> countryConfigs;
 }

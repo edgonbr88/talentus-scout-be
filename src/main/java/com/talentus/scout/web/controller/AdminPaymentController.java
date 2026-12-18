@@ -5,9 +5,11 @@ import com.talentus.scout.domain.enums.PaymentStatus;
 import com.talentus.scout.domain.entity.User;
 import com.talentus.scout.repository.UserRepository;
 import com.talentus.scout.service.payment.AdminPaymentService;
+import com.talentus.scout.service.payment.MercadoPagoSubscriptionService;
 import com.talentus.scout.service.payment.VexPayService;
 import com.talentus.scout.web.dto.AdminPaymentSummaryResponse;
 import com.talentus.scout.web.dto.AdminReviewPaymentRequest;
+import com.talentus.scout.web.dto.MercadoPagoReconciliationResponse;
 import com.talentus.scout.web.dto.PaymentTransactionResponse;
 import com.talentus.scout.web.dto.VexPayReconciliationResponse;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,7 @@ public class AdminPaymentController {
 
     private final AdminPaymentService adminPaymentService;
     private final VexPayService vexPayService;
+    private final MercadoPagoSubscriptionService mercadoPagoSubscriptionService;
     private final UserRepository userRepository;
 
     @GetMapping("/summary")
@@ -78,6 +81,11 @@ public class AdminPaymentController {
     @PostMapping("/vexpay/reconcile")
     public ResponseEntity<VexPayReconciliationResponse> reconcileVexPayPayments() {
         return ResponseEntity.ok(vexPayService.reconcilePendingTransactions());
+    }
+
+    @PostMapping("/mercado-pago/reconcile")
+    public ResponseEntity<MercadoPagoReconciliationResponse> reconcileMercadoPagoPayments() {
+        return ResponseEntity.ok(mercadoPagoSubscriptionService.reconcilePendingSubscriptions());
     }
 }
 

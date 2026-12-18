@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -33,5 +34,13 @@ public class PaymentGatewaySettingsDto {
     private Boolean vexpayEnabled;
     private Boolean vexpayConfigured;
     private Boolean vexpayLivemode;
+    private Boolean mercadoPagoEnabled;
+    private Boolean mercadoPagoConfigured;
+    private Boolean mercadoPagoLivemode;
+    private List<String> pagoMovilCountries;
+    private List<String> vexpayCountries;
+    private List<String> zelleCountries;
+    private List<String> binanceCountries;
+    private List<String> mercadoPagoCountries;
     private Instant updatedAt;
 }
