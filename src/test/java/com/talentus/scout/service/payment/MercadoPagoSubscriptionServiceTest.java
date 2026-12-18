@@ -418,10 +418,12 @@ class MercadoPagoSubscriptionServiceTest {
 
     @Test
     void resolvePayerEmail_usesSandboxOverrideOnlyWhenNotLivemode() {
-        properties.setAccessToken("TEST-12345");
+        properties.setLivemode(false);
+        properties.setAccessToken("APP_USR-test-seller-token");
         properties.setSandboxPayerEmail("test_user_999@testuser.com");
         assertThat(service.resolvePayerEmail(tutor)).isEqualTo("test_user_999@testuser.com");
 
+        properties.setLivemode(true);
         properties.setAccessToken("APP_USR-live-token");
         assertThat(service.resolvePayerEmail(tutor)).isEqualTo(tutor.getEmail());
     }

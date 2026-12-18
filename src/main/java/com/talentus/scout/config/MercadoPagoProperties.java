@@ -31,13 +31,8 @@ public class MercadoPagoProperties {
     }
 
     public boolean isEffectiveLivemode() {
-        if (accessToken != null && !accessToken.isBlank()) {
-            if (accessToken.startsWith("APP_USR-")) {
-                return true;
-            }
-            if (accessToken.startsWith("TEST-")) {
-                return false;
-            }
+        if (accessToken != null && !accessToken.isBlank() && accessToken.startsWith("TEST-")) {
+            return false;
         }
         return livemode;
     }
