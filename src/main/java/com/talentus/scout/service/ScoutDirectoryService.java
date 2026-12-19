@@ -28,6 +28,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -133,11 +135,24 @@ public class ScoutDirectoryService {
             } else if (criteria.getBirthYear() != null) {
                 spec = spec.and(AthleteSpecifications.withBirthYear(criteria.getBirthYear()));
             }
-            if (criteria.getPrimaryPosition() != null && !criteria.getPrimaryPosition().isBlank()) {
+            if (criteria.getPrimaryPosition() != null && !criteria.getPrimaryPosition().isBlank()
+                    && !AthleteFieldNormalizer.isTennisSport(effectivePositionSportCode)) {
                 spec = spec.and(AthleteSpecifications.withPrimaryPosition(criteria.getPrimaryPosition(), effectivePositionSportCode));
             }
             if (criteria.getPreferredFoot() != null && !criteria.getPreferredFoot().isBlank()) {
                 spec = spec.and(AthleteSpecifications.withPreferredFoot(criteria.getPreferredFoot()));
+            }
+            if (criteria.getBackhandType() != null && !criteria.getBackhandType().isBlank()) {
+                String normalizedBackhand = AthleteFieldNormalizer.normalizeTennisBackhandType(criteria.getBackhandType());
+                if (normalizedBackhand != null) {
+                    spec = spec.and(AthleteSpecifications.withSportAttribute("backhandType", normalizedBackhand));
+                }
+            }
+            if (criteria.getPreferredSurface() != null && !criteria.getPreferredSurface().isBlank()) {
+                String normalizedSurface = AthleteFieldNormalizer.normalizeTennisPreferredSurface(criteria.getPreferredSurface());
+                if (normalizedSurface != null) {
+                    spec = spec.and(AthleteSpecifications.withSportAttribute("preferredSurface", normalizedSurface));
+                }
             }
             if (criteria.getClubId() != null) {
                 spec = spec.and(AthleteSpecifications.withClubId(criteria.getClubId()));
@@ -245,6 +260,9 @@ public class ScoutDirectoryService {
                 .primaryPosition(athlete.getPrimaryPosition())
                 .secondaryPosition(athlete.getSecondaryPosition())
                 .preferredFoot(athlete.getPreferredFoot())
+                .sportAttributes(athlete.getSportAttributes() != null
+                        ? new LinkedHashMap<>(athlete.getSportAttributes())
+                        : Collections.emptyMap())
                 .heightCm(athlete.getHeightCm())
                 .weightKg(athlete.getWeightKg())
                 .nationality(athlete.getNationality())

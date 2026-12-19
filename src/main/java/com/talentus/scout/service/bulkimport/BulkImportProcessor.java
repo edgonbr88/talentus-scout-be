@@ -309,6 +309,9 @@ public class BulkImportProcessor {
         String resolvedSportCode = (row.getSportCode() != null && !row.getSportCode().isBlank())
                 ? AthleteFieldNormalizer.normalizeSportCode(row.getSportCode())
                 : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
+        Map<String, Object> normalizedSportAttributes = AthleteFieldNormalizer.normalizeSportAttributes(
+                resolvedSportCode, row.getSportAttributes()
+        );
 
         Athlete athlete = Athlete.builder()
                 .tutor(tutor)
@@ -320,6 +323,7 @@ public class BulkImportProcessor {
                 .primaryPosition(row.getPosicionPrincipal())
                 .secondaryPosition(row.getPosicionSecundaria())
                 .preferredFoot(row.getPieDominante() != null ? row.getPieDominante() : "DERECHO")
+                .sportAttributes(normalizedSportAttributes)
                 .nationality(row.getNacionalidad() != null ? row.getNacionalidad() : "Venezuela")
                 .heightCm(row.getAlturaCm())
                 .weightKg(row.getPesoKg())

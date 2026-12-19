@@ -14,6 +14,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
 
 @Getter
 @Setter
@@ -41,12 +42,13 @@ public class ScoutIndividualAthleteRequest {
 
     private String sportCode;
 
-    @NotBlank(message = "La posición principal es obligatoria")
     private String posicionPrincipal;
 
     private String posicionSecundaria;
 
     private String pieDominante;
+
+    private Map<String, Object> sportAttributes;
 
     private String nacionalidad;
 

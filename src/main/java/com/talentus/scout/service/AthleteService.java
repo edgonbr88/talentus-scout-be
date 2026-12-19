@@ -33,8 +33,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -99,17 +103,23 @@ public class AthleteService {
         // Validación de fecha de nacimiento y edad en categorías formativas (4 a 21 años)
         AthleteFieldNormalizer.validateBirthDateAndFormativeAge(request.getBirthDate());
 
-        // Validación de disciplina deportiva y posiciones oficiales de dicha disciplina (TS-95)
+        // Validación de disciplina deportiva y posiciones oficiales de dicha disciplina (TS-95 / TS-101)
         Sport resolvedSport = sportCatalogService.resolveSportOrDefault(request.getSportCode());
+        boolean isTennis = AthleteFieldNormalizer.isTennisSport(resolvedSport.getCode());
         String normalizedPrimaryPosition = AthleteFieldNormalizer.normalizePosition(
                 request.getPrimaryPosition(), resolvedSport.getCode(), true
         );
         if (normalizedPrimaryPosition == null) {
             throw new IllegalArgumentException("La posición principal es obligatoria");
         }
-        String normalizedSecondaryPosition = (request.getSecondaryPosition() != null && !request.getSecondaryPosition().isBlank())
-                ? AthleteFieldNormalizer.normalizePosition(request.getSecondaryPosition(), resolvedSport.getCode(), false)
-                : null;
+        String normalizedSecondaryPosition = isTennis
+                ? null
+                : (request.getSecondaryPosition() != null && !request.getSecondaryPosition().isBlank())
+                        ? AthleteFieldNormalizer.normalizePosition(request.getSecondaryPosition(), resolvedSport.getCode(), false)
+                        : null;
+        Map<String, Object> normalizedSportAttributes = AthleteFieldNormalizer.normalizeSportAttributes(
+                resolvedSport.getCode(), request.getSportAttributes()
+        );
 
         ClubOrganization club = null;
         if (request.getCurrentClubId() != null) {
@@ -146,6 +156,7 @@ public class AthleteService {
                 .primaryPosition(normalizedPrimaryPosition)
                 .secondaryPosition(normalizedSecondaryPosition)
                 .preferredFoot(request.getPreferredFoot())
+                .sportAttributes(normalizedSportAttributes)
                 .nationality(request.getNationality() != null ? request.getNationality() : "Venezolana")
                 .secondaryPassports(request.getSecondaryPassports())
                 .currentClub(club)
@@ -215,27 +226,41 @@ public class AthleteService {
         String effectiveSportCode = (athlete.getSportCode() != null && !athlete.getSportCode().isBlank())
                 ? athlete.getSportCode()
                 : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
+        boolean isTennis = AthleteFieldNormalizer.isTennisSport(effectiveSportCode);
 
-        if (request.getPrimaryPosition() != null && !request.getPrimaryPosition().isBlank()) {
-            String normalizedPrimary = AthleteFieldNormalizer.normalizePosition(
-                    request.getPrimaryPosition(), effectiveSportCode, true
-            );
-            if (normalizedPrimary == null) {
-                throw new IllegalArgumentException("La posición principal es obligatoria");
+        if (isTennis) {
+            athlete.setPrimaryPosition(AthleteFieldNormalizer.TENNIS_DEFAULT_POSITION);
+            athlete.setSecondaryPosition(null);
+        } else {
+            if (request.getPrimaryPosition() != null && !request.getPrimaryPosition().isBlank()) {
+                String normalizedPrimary = AthleteFieldNormalizer.normalizePosition(
+                        request.getPrimaryPosition(), effectiveSportCode, true
+                );
+                if (normalizedPrimary == null) {
+                    throw new IllegalArgumentException("La posición principal es obligatoria");
+                }
+                athlete.setPrimaryPosition(normalizedPrimary);
+            } else if (sportChanged) {
+                AthleteFieldNormalizer.normalizePosition(athlete.getPrimaryPosition(), effectiveSportCode, true);
             }
-            athlete.setPrimaryPosition(normalizedPrimary);
-        } else if (sportChanged) {
-            AthleteFieldNormalizer.normalizePosition(athlete.getPrimaryPosition(), effectiveSportCode, true);
+
+            if (request.getSecondaryPosition() != null) {
+                if (request.getSecondaryPosition().isBlank()) {
+                    athlete.setSecondaryPosition(null);
+                } else {
+                    athlete.setSecondaryPosition(AthleteFieldNormalizer.normalizePosition(
+                            request.getSecondaryPosition(), effectiveSportCode, false
+                    ));
+                }
+            }
         }
 
-        if (request.getSecondaryPosition() != null) {
-            if (request.getSecondaryPosition().isBlank()) {
-                athlete.setSecondaryPosition(null);
-            } else {
-                athlete.setSecondaryPosition(AthleteFieldNormalizer.normalizePosition(
-                        request.getSecondaryPosition(), effectiveSportCode, false
-                ));
-            }
+        if (isTennis && request.getSportAttributes() != null) {
+            athlete.setSportAttributes(AthleteFieldNormalizer.normalizeSportAttributes(
+                    effectiveSportCode, request.getSportAttributes()
+            ));
+        } else if (!isTennis && sportChanged) {
+            athlete.setSportAttributes(new HashMap<>());
         }
         if (request.getPreferredFoot() != null && !request.getPreferredFoot().isBlank()) {
             athlete.setPreferredFoot(request.getPreferredFoot());
@@ -463,6 +488,9 @@ public class AthleteService {
                 .primaryPosition(athlete.getPrimaryPosition())
                 .secondaryPosition(athlete.getSecondaryPosition())
                 .preferredFoot(athlete.getPreferredFoot())
+                .sportAttributes(athlete.getSportAttributes() != null
+                        ? new LinkedHashMap<>(athlete.getSportAttributes())
+                        : Collections.emptyMap())
                 .nationality(athlete.getNationality())
                 .secondaryPassports(athlete.getSecondaryPassports())
                 .profilePhotoUrl(athlete.getProfilePhotoUrl())

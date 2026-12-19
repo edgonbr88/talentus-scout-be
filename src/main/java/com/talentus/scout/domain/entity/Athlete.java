@@ -7,11 +7,15 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UuidGenerator;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -60,6 +64,11 @@ public class Athlete {
 
     @Column(name = "preferred_foot", nullable = false, length = 20)
     private String preferredFoot;
+
+    @Builder.Default
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "sport_attributes", columnDefinition = "JSONB", nullable = false)
+    private Map<String, Object> sportAttributes = new HashMap<>();
 
     @Builder.Default
     @Column(name = "nationality", nullable = false, length = 50)

@@ -1,5 +1,7 @@
 package com.talentus.scout.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.talentus.scout.config.JwtProperties;
 import com.talentus.scout.domain.entity.Athlete;
 import com.talentus.scout.domain.entity.AthleteLegalConsent;
@@ -35,6 +37,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -56,6 +59,7 @@ public class AuthService {
     private final AthleteLegalConsentRepository athleteLegalConsentRepository;
     private final SlugService slugService;
     private final SportCatalogService sportCatalogService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Value("${talentus.frontend.base-url:http://localhost:4200}")
     private String frontendBaseUrl;
@@ -331,17 +335,24 @@ public class AuthService {
             throw new EmailAlreadyExistsException("El correo ya se encuentra registrado: " + request.getEmail());
         }
 
-        // Validación de disciplina deportiva y posiciones oficiales de dicha disciplina (TS-95)
+        // Validación de disciplina deportiva y posiciones oficiales de dicha disciplina (TS-95 / TS-101)
         Sport resolvedSport = sportCatalogService.resolveSportOrDefault(request.getSportCode());
+        boolean isTennis = AthleteFieldNormalizer.isTennisSport(resolvedSport.getCode());
         String normalizedPrimaryPosition = AthleteFieldNormalizer.normalizePosition(
                 request.getPrimaryPosition(), resolvedSport.getCode(), true
         );
         if (normalizedPrimaryPosition == null) {
             throw new IllegalArgumentException("La posición principal es obligatoria");
         }
-        String normalizedSecondaryPosition = (request.getSecondaryPosition() != null && !request.getSecondaryPosition().isBlank())
-                ? AthleteFieldNormalizer.normalizePosition(request.getSecondaryPosition(), resolvedSport.getCode(), false)
-                : null;
+        String normalizedSecondaryPosition = isTennis
+                ? null
+                : (request.getSecondaryPosition() != null && !request.getSecondaryPosition().isBlank())
+                        ? AthleteFieldNormalizer.normalizePosition(request.getSecondaryPosition(), resolvedSport.getCode(), false)
+                        : null;
+        Map<String, Object> rawSportAttributes = resolveAdultAthleteSportAttributes(request);
+        Map<String, Object> normalizedSportAttributes = AthleteFieldNormalizer.normalizeSportAttributes(
+                resolvedSport.getCode(), rawSportAttributes
+        );
 
         String storedDocUrl = null;
         if (request.getIdDocumentFile() != null && !request.getIdDocumentFile().isEmpty()) {
@@ -394,6 +405,7 @@ public class AuthService {
                 .primaryPosition(normalizedPrimaryPosition)
                 .secondaryPosition(normalizedSecondaryPosition)
                 .preferredFoot(request.getPreferredFoot())
+                .sportAttributes(normalizedSportAttributes)
                 .nationality(request.getNationality() != null && !request.getNationality().isBlank() ? request.getNationality() : "Venezolana")
                 .heightCm(request.getHeightCm())
                 .weightKg(request.getWeightKg())
@@ -432,5 +444,20 @@ public class AuthService {
                 .slug(savedAthlete.getSlug())
                 .message("Registro de atleta mayor de edad completado exitosamente.")
                 .build();
+    }
+
+    private Map<String, Object> resolveAdultAthleteSportAttributes(RegisterAdultAthleteRequest request) {
+        if (request.getSportAttributes() != null && !request.getSportAttributes().isEmpty()) {
+            return request.getSportAttributes();
+        }
+        String rawJson = request.getSportAttributesJson();
+        if (rawJson == null || rawJson.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(rawJson, new TypeReference<Map<String, Object>>() {});
+        } catch (Exception ex) {
+            throw new IllegalArgumentException("El formato de los atributos específicos del deporte es inválido");
+        }
     }
 }

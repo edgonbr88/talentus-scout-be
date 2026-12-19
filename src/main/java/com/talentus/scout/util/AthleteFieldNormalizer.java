@@ -1,5 +1,7 @@
 package com.talentus.scout.util;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.Period;
@@ -13,6 +15,8 @@ import java.util.*;
 public final class AthleteFieldNormalizer {
 
     public static final String DEFAULT_SPORT_CODE = "FOOTBALL";
+    public static final String TENNIS_SPORT_CODE = "TENNIS";
+    public static final String TENNIS_DEFAULT_POSITION = "Tennis";
 
     public static final List<String> CANONICAL_SPORT_CODES = List.of(
             "FOOTBALL",
@@ -20,7 +24,8 @@ public final class AthleteFieldNormalizer {
             "VOLLEYBALL",
             "BASKETBALL",
             "BASEBALL",
-            "WATER_POLO"
+            "WATER_POLO",
+            "TENNIS"
     );
 
     public static final Map<String, String> SPORT_LATERALITY_LABELS = Map.of(
@@ -29,7 +34,8 @@ public final class AthleteFieldNormalizer {
             "VOLLEYBALL", "Perfil hábil",
             "BASKETBALL", "Perfil hábil",
             "BASEBALL", "Perfil hábil",
-            "WATER_POLO", "Perfil hábil"
+            "WATER_POLO", "Perfil hábil",
+            "TENNIS", "Mano hábil"
     );
 
     public static final Map<String, String> SPORT_DISPLAY_NAMES = Map.of(
@@ -38,7 +44,8 @@ public final class AthleteFieldNormalizer {
             "VOLLEYBALL", "Voleibol",
             "BASKETBALL", "Básquetbol",
             "BASEBALL", "Béisbol",
-            "WATER_POLO", "Waterpolo"
+            "WATER_POLO", "Waterpolo",
+            "TENNIS", "Tenis"
     );
 
     public static final List<String> CANONICAL_GENDERS_DISPLAY = List.of("Masculino", "Femenino");
@@ -99,7 +106,8 @@ public final class AthleteFieldNormalizer {
                     "Extremo Derecho",
                     "Extremo Izquierdo",
                     "Lateral / Armador"
-            )
+            ),
+            "TENNIS", List.of(TENNIS_DEFAULT_POSITION)
     );
 
     private static final Map<String, String> SPORT_CODE_MAP = Map.ofEntries(
@@ -130,7 +138,76 @@ public final class AthleteFieldNormalizer {
             Map.entry("WATER POLO", "WATER_POLO"),
             Map.entry("WATERPOLO", "WATER_POLO"),
             Map.entry("POLO ACUATICO", "WATER_POLO"),
-            Map.entry("POLO DE AGUA", "WATER_POLO")
+            Map.entry("POLO DE AGUA", "WATER_POLO"),
+            Map.entry("TENNIS", "TENNIS"),
+            Map.entry("TENIS", "TENNIS"),
+            Map.entry("TENIS DE CAMPO", "TENNIS"),
+            Map.entry("LAWN TENNIS", "TENNIS")
+    );
+
+    private static final Map<String, String> TENNIS_BACKHAND_MAP = Map.ofEntries(
+            Map.entry("UNA MANO", "UNA_MANO"),
+            Map.entry("1 MANO", "UNA_MANO"),
+            Map.entry("A UNA MANO", "UNA_MANO"),
+            Map.entry("REVES A UNA MANO", "UNA_MANO"),
+            Map.entry("ONE HANDED", "UNA_MANO"),
+            Map.entry("1H", "UNA_MANO"),
+            Map.entry("DOS MANOS", "DOS_MANOS"),
+            Map.entry("2 MANOS", "DOS_MANOS"),
+            Map.entry("A DOS MANOS", "DOS_MANOS"),
+            Map.entry("REVES A DOS MANOS", "DOS_MANOS"),
+            Map.entry("TWO HANDED", "DOS_MANOS"),
+            Map.entry("2H", "DOS_MANOS")
+    );
+
+    private static final Map<String, String> TENNIS_SURFACE_MAP = Map.ofEntries(
+            Map.entry("ARCILLA", "ARCILLA"),
+            Map.entry("CLAY", "ARCILLA"),
+            Map.entry("POLVO DE LADRILLO", "ARCILLA"),
+            Map.entry("TIERRA BATIDA", "ARCILLA"),
+            Map.entry("CANCHA DURA", "CANCHA_DURA"),
+            Map.entry("DURA", "CANCHA_DURA"),
+            Map.entry("HARD", "CANCHA_DURA"),
+            Map.entry("HARD COURT", "CANCHA_DURA"),
+            Map.entry("RAPIDA", "CANCHA_DURA"),
+            Map.entry("CEMENTO", "CANCHA_DURA"),
+            Map.entry("CESPED", "CESPED"),
+            Map.entry("GRASS", "CESPED"),
+            Map.entry("HIERBA", "CESPED"),
+            Map.entry("PASTO", "CESPED"),
+            Map.entry("INDISTINTA", "INDISTINTA"),
+            Map.entry("INDISTINTO", "INDISTINTA"),
+            Map.entry("TODAS", "INDISTINTA"),
+            Map.entry("ALL", "INDISTINTA"),
+            Map.entry("CUALQUIERA", "INDISTINTA")
+    );
+
+    private static final Map<String, String> TENNIS_MODALITY_MAP = Map.ofEntries(
+            Map.entry("SINGLES", "SINGLES"),
+            Map.entry("SINGLE", "SINGLES"),
+            Map.entry("INDIVIDUAL", "SINGLES"),
+            Map.entry("INDIVIDUALES", "SINGLES"),
+            Map.entry("DOBLES", "DOBLES"),
+            Map.entry("DOUBLES", "DOBLES"),
+            Map.entry("DOBLE", "DOBLES"),
+            Map.entry("AMBAS", "AMBAS"),
+            Map.entry("AMBOS", "AMBAS"),
+            Map.entry("BOTH", "AMBAS"),
+            Map.entry("SINGLES Y DOBLES", "AMBAS"),
+            Map.entry("INDIVIDUAL Y DOBLES", "AMBAS")
+    );
+
+    private static final Map<String, String> TENNIS_PLAY_STYLE_MAP = Map.ofEntries(
+            Map.entry("FONDO", "FONDO"),
+            Map.entry("JUGADOR DE FONDO", "FONDO"),
+            Map.entry("BASELINE", "FONDO"),
+            Map.entry("BASELINER", "FONDO"),
+            Map.entry("ALL COURT", "ALL_COURT"),
+            Map.entry("TODOTERRENO", "ALL_COURT"),
+            Map.entry("TODO TERRENO", "ALL_COURT"),
+            Map.entry("SAQUE Y VOLEA", "SAQUE_Y_VOLEA"),
+            Map.entry("SERVE AND VOLLEY", "SAQUE_Y_VOLEA"),
+            Map.entry("SERVE & VOLLEY", "SAQUE_Y_VOLEA")
     );
 
     public static final List<String> CANONICAL_FEET_DISPLAY = List.of("Derecho", "Izquierdo", "Ambidiestro");
@@ -253,6 +330,9 @@ public final class AthleteFieldNormalizer {
         registerPosition("WATER_POLO", "Extremo Derecho", List.of("EXTREMO DERECHO", "EXTREMO_DERECHO", "ALA DERECHO", "RIGHT WING", "RW"));
         registerPosition("WATER_POLO", "Extremo Izquierdo", List.of("EXTREMO IZQUIERDO", "EXTREMO_IZQUIERDO", "ALA IZQUIERDO", "LEFT WING", "LW"));
         registerPosition("WATER_POLO", "Lateral / Armador", List.of("LATERAL / ARMADOR", "LATERAL ARMADOR", "LATERAL", "ARMADOR", "DRIVER", "PERIMETRO", "POINT"));
+
+        // Tenis (posición técnica interna por defecto, oculta en UI)
+        registerPosition("TENNIS", TENNIS_DEFAULT_POSITION, List.of("TENNIS", "TENIS", "SINGLES", "DOBLES", "GENERAL"));
     }
 
     private static final Map<String, String> NATIONALITY_MAP = Map.ofEntries(
@@ -443,9 +523,22 @@ public final class AthleteFieldNormalizer {
         return normalizePosition(raw, sportCode, false);
     }
 
+    public static boolean isTennisSport(String sportCode) {
+        if (sportCode == null || sportCode.isBlank()) {
+            return false;
+        }
+        return TENNIS_SPORT_CODE.equals(normalizeSportCode(sportCode));
+    }
+
     public static String normalizePosition(String raw, String sportCode, boolean required) {
         String resolvedSport = normalizeSportCode(sportCode);
         String key = normalizeKey(raw);
+        if (TENNIS_SPORT_CODE.equals(resolvedSport)) {
+            if (required || "TENNIS".equals(key)) {
+                return TENNIS_DEFAULT_POSITION;
+            }
+            return null;
+        }
         if (EMPTY_MARKERS.contains(key)) {
             if (required) {
                 return null;
@@ -601,5 +694,187 @@ public final class AthleteFieldNormalizer {
             return 0;
         }
         return Math.max(0, Period.between(birthDate, LocalDate.now()).getYears());
+    }
+
+    public static String normalizeTennisBackhandType(String raw) {
+        String key = normalizeKey(raw);
+        if (EMPTY_MARKERS.contains(key)) {
+            return null;
+        }
+        String mapped = TENNIS_BACKHAND_MAP.get(key);
+        if (mapped == null) {
+            throw new IllegalArgumentException(
+                    "Tipo de revés inválido: '" + raw.trim() + "'. Valores permitidos: Una mano (UNA_MANO) o Dos manos (DOS_MANOS)");
+        }
+        return mapped;
+    }
+
+    public static String normalizeTennisPreferredSurface(String raw) {
+        String key = normalizeKey(raw);
+        if (EMPTY_MARKERS.contains(key)) {
+            return null;
+        }
+        String mapped = TENNIS_SURFACE_MAP.get(key);
+        if (mapped == null) {
+            throw new IllegalArgumentException(
+                    "Superficie favorita inválida: '" + raw.trim() + "'. Valores permitidos: Arcilla, Cancha dura, Césped o Indistinta");
+        }
+        return mapped;
+    }
+
+    public static String normalizeTennisPlayModality(String raw) {
+        String key = normalizeKey(raw);
+        if (EMPTY_MARKERS.contains(key)) {
+            return null;
+        }
+        String mapped = TENNIS_MODALITY_MAP.get(key);
+        if (mapped == null) {
+            throw new IllegalArgumentException(
+                    "Modalidad de juego inválida: '" + raw.trim() + "'. Valores permitidos: Singles, Dobles o Ambas");
+        }
+        return mapped;
+    }
+
+    public static String normalizeTennisPlayStyle(String raw) {
+        String key = normalizeKey(raw);
+        if (EMPTY_MARKERS.contains(key)) {
+            return null;
+        }
+        String mapped = TENNIS_PLAY_STYLE_MAP.get(key);
+        if (mapped == null) {
+            throw new IllegalArgumentException(
+                    "Estilo de juego inválido: '" + raw.trim() + "'. Valores permitidos: Fondo, All-Court o Saque y Volea");
+        }
+        return mapped;
+    }
+
+    public static BigDecimal normalizeTennisUtrRanking(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        String str = String.valueOf(raw).trim();
+        if (str.isEmpty() || EMPTY_MARKERS.contains(normalizeKey(str))) {
+            return null;
+        }
+        BigDecimal value;
+        try {
+            value = new BigDecimal(str.replace(',', '.'));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Ranking UTR inválido: '" + str + "'. Debe ser un valor numérico entre 1.00 y 16.50");
+        }
+        if (value.compareTo(new BigDecimal("1.00")) < 0 || value.compareTo(new BigDecimal("16.50")) > 0) {
+            throw new IllegalArgumentException("Ranking UTR fuera de rango (" + value + "). Debe estar entre 1.00 y 16.50");
+        }
+        return value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    public static String normalizeTennisFederationRanking(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty() || EMPTY_MARKERS.contains(normalizeKey(trimmed))) {
+            return null;
+        }
+        if (trimmed.length() > 80) {
+            throw new IllegalArgumentException("El ranking federativo (ITF / COSAT / Nacional) no puede exceder 80 caracteres");
+        }
+        return trimmed;
+    }
+
+    public static Map<String, Object> normalizeSportAttributes(String sportCode, Map<String, Object> rawAttributes) {
+        String resolvedSport = normalizeSportCode(sportCode);
+        if (!TENNIS_SPORT_CODE.equals(resolvedSport) || rawAttributes == null || rawAttributes.isEmpty()) {
+            return new LinkedHashMap<>();
+        }
+        Map<String, Object> normalized = new LinkedHashMap<>();
+
+        Object backhandRaw = rawAttributes.get("backhandType");
+        if (backhandRaw != null) {
+            String backhand = normalizeTennisBackhandType(String.valueOf(backhandRaw));
+            if (backhand != null) {
+                normalized.put("backhandType", backhand);
+            }
+        }
+
+        Object surfaceRaw = rawAttributes.get("preferredSurface");
+        if (surfaceRaw != null) {
+            String surface = normalizeTennisPreferredSurface(String.valueOf(surfaceRaw));
+            if (surface != null) {
+                normalized.put("preferredSurface", surface);
+            }
+        }
+
+        Object utrRaw = rawAttributes.get("utrRanking");
+        BigDecimal utr = normalizeTennisUtrRanking(utrRaw);
+        if (utr != null) {
+            normalized.put("utrRanking", utr);
+        }
+
+        Object fedRaw = rawAttributes.get("federationRanking");
+        if (fedRaw != null) {
+            String fed = normalizeTennisFederationRanking(String.valueOf(fedRaw));
+            if (fed != null) {
+                normalized.put("federationRanking", fed);
+            }
+        }
+
+        Object modalityRaw = rawAttributes.get("playModality");
+        if (modalityRaw != null) {
+            String modality = normalizeTennisPlayModality(String.valueOf(modalityRaw));
+            if (modality != null) {
+                normalized.put("playModality", modality);
+            }
+        }
+
+        Object styleRaw = rawAttributes.get("playStyle");
+        if (styleRaw != null) {
+            String style = normalizeTennisPlayStyle(String.valueOf(styleRaw));
+            if (style != null) {
+                normalized.put("playStyle", style);
+            }
+        }
+
+        return normalized;
+    }
+
+    public static String formatTennisBackhandLabel(String code) {
+        if (code == null) return null;
+        return switch (code) {
+            case "UNA_MANO" -> "Una mano";
+            case "DOS_MANOS" -> "Dos manos";
+            default -> code;
+        };
+    }
+
+    public static String formatTennisSurfaceLabel(String code) {
+        if (code == null) return null;
+        return switch (code) {
+            case "ARCILLA" -> "Arcilla";
+            case "CANCHA_DURA" -> "Cancha dura";
+            case "CESPED" -> "Césped";
+            case "INDISTINTA" -> "Indistinta";
+            default -> code;
+        };
+    }
+
+    public static String formatTennisModalityLabel(String code) {
+        if (code == null) return null;
+        return switch (code) {
+            case "SINGLES" -> "Singles";
+            case "DOBLES" -> "Dobles";
+            case "AMBAS" -> "Singles y Dobles";
+            default -> code;
+        };
+    }
+
+    public static String formatTennisPlayStyleLabel(String code) {
+        if (code == null) return null;
+        return switch (code) {
+            case "FONDO" -> "Jugador de fondo";
+            case "ALL_COURT" -> "All-Court";
+            case "SAQUE_Y_VOLEA" -> "Saque y Volea";
+            default -> code;
+        };
     }
 }

@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
 
 @Data
 @Builder
@@ -25,6 +26,7 @@ public class BulkImportRowDto {
     private String posicionPrincipal;
     private String posicionSecundaria;
     private String pieDominante;
+    private Map<String, Object> sportAttributes;
     private String nacionalidad;
     private BigDecimal alturaCm;
     private BigDecimal pesoKg;

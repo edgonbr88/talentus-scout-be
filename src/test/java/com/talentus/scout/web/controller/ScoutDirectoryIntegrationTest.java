@@ -16,6 +16,9 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.*;
@@ -54,6 +57,9 @@ class ScoutDirectoryIntegrationTest {
 
     @Autowired
     private SubscriptionPlanRepository subscriptionPlanRepository;
+
+    @Autowired
+    private SportRepository sportRepository;
 
     @Autowired
     private JwtService jwtService;
@@ -767,5 +773,98 @@ class ScoutDirectoryIntegrationTest {
                         .header("Authorization", "Bearer " + approvedScoutToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", is(empty())));
+    }
+
+    @Test
+    void shouldFilterTennisAthletesByBackhandTypeAndPreferredSurface() throws Exception {
+        long time = System.currentTimeMillis();
+        User tennisScoutUser = userRepository.save(User.builder()
+                .email("scout.tennis." + time + "@scout.test")
+                .passwordHash(passwordEncoder.encode("Password123*"))
+                .fullName("Scout Tenis")
+                .phoneNumber("+584120009991")
+                .role(UserRole.SCOUT)
+                .status(AccountStatus.ACTIVE)
+                .build());
+        String tennisScoutToken = jwtService.generateToken(tennisScoutUser);
+
+        scoutProfileRepository.save(ScoutProfile.builder()
+                .user(tennisScoutUser)
+                .organizationName("Caracas Tenis Club")
+                .scoutRole("Coach")
+                .credentialsDocumentUrl("/uploads/credentials/tenis-" + time + ".pdf")
+                .verificationStatus(ScoutVerificationStatus.APPROVED)
+                .interestedSports(Set.of(sportRepository.findById("TENNIS").orElseThrow()))
+                .build());
+
+        User tennisTutor = userRepository.save(User.builder()
+                .email("tutor.tennis." + time + "@tutor.test")
+                .passwordHash(passwordEncoder.encode("Password123*"))
+                .fullName("Tutor Tenis")
+                .phoneNumber("+584120009992")
+                .role(UserRole.TUTOR)
+                .status(AccountStatus.ACTIVE)
+                .country("Venezuela")
+                .build());
+
+        Athlete clayTwoHanded = athleteRepository.save(Athlete.builder()
+                .tutor(tennisTutor)
+                .firstName("Camila")
+                .lastName("Clay")
+                .birthDate(LocalDate.of(2010, 5, 10))
+                .gender("FEMALE")
+                .sportCode("TENNIS")
+                .primaryPosition("Tennis")
+                .preferredFoot("DERECHO")
+                .sportAttributes(Map.of(
+                        "backhandType", "DOS_MANOS",
+                        "preferredSurface", "ARCILLA",
+                        "utrRanking", 8.40
+                ))
+                .slug("camila-clay-" + time)
+                .isPublic(true)
+                .legalVerificationStatus(LegalVerificationStatus.APPROVED)
+                .build());
+
+        Athlete hardOneHanded = athleteRepository.save(Athlete.builder()
+                .tutor(tennisTutor)
+                .firstName("Mateo")
+                .lastName("Hard")
+                .birthDate(LocalDate.of(2009, 3, 12))
+                .gender("MALE")
+                .sportCode("TENNIS")
+                .primaryPosition("Tennis")
+                .preferredFoot("IZQUIERDO")
+                .sportAttributes(Map.of(
+                        "backhandType", "UNA_MANO",
+                        "preferredSurface", "CANCHA_DURA"
+                ))
+                .slug("mateo-hard-" + time)
+                .isPublic(true)
+                .legalVerificationStatus(LegalVerificationStatus.APPROVED)
+                .build());
+
+        SubscriptionPlan activePlan = subscriptionPlanRepository.findById("PLAN_PRO_YEARLY")
+                .orElseGet(() -> subscriptionPlanRepository.findAll().stream().findFirst().orElseThrow());
+        for (Athlete a : List.of(clayTwoHanded, hardOneHanded)) {
+            athleteSubscriptionRepository.save(AthleteSubscription.builder()
+                    .athlete(a)
+                    .plan(activePlan)
+                    .status(SubscriptionStatus.ACTIVE)
+                    .startDate(java.time.Instant.now().minus(1, java.time.temporal.ChronoUnit.DAYS))
+                    .endDate(java.time.Instant.now().plus(30, java.time.temporal.ChronoUnit.DAYS))
+                    .build());
+        }
+
+        mockMvc.perform(get("/api/v1/scouts/directory")
+                        .param("sportCode", "TENNIS")
+                        .param("backhandType", "DOS_MANOS")
+                        .param("preferredSurface", "ARCILLA")
+                        .header("Authorization", "Bearer " + tennisScoutToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].slug", hasItem(clayTwoHanded.getSlug())))
+                .andExpect(jsonPath("$.content[*].slug", not(hasItem(hardOneHanded.getSlug()))))
+                .andExpect(jsonPath("$.content[?(@.slug=='" + clayTwoHanded.getSlug() + "')].lateralityLabel", hasItem("Mano hábil")))
+                .andExpect(jsonPath("$.content[?(@.slug=='" + clayTwoHanded.getSlug() + "')].sportAttributes.backhandType", hasItem("DOS_MANOS")));
     }
 }

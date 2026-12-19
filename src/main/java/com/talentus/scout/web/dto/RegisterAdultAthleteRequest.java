@@ -15,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
 
 @Getter
 @Setter
@@ -68,10 +69,13 @@ public class RegisterAdultAthleteRequest {
     @Size(max = 30)
     private String sportCode;
 
-    @NotBlank(message = "La posición principal es obligatoria")
     private String primaryPosition;
 
     private String secondaryPosition;
+
+    private Map<String, Object> sportAttributes;
+
+    private String sportAttributesJson;
 
     @NotBlank(message = "El pie hábil es obligatorio")
     private String preferredFoot;
