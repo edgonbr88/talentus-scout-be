@@ -3,7 +3,9 @@ package com.talentus.scout.util;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -11,22 +13,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AthleteFieldNormalizerMultiSportTest {
 
     @Test
-    @DisplayName("El catálogo canónico contiene los 6 deportes y las 42 posiciones oficiales exactas")
-    void canonicalCatalogHas6SportsAnd42Positions() {
+    @DisplayName("El catálogo canónico contiene los 7 deportes y las 43 posiciones oficiales exactas")
+    void canonicalCatalogHas7SportsAnd43Positions() {
         assertThat(AthleteFieldNormalizer.CANONICAL_SPORT_CODES)
-                .containsExactly("FOOTBALL", "FUTSAL", "VOLLEYBALL", "BASKETBALL", "BASEBALL", "WATER_POLO");
+                .containsExactly("FOOTBALL", "FUTSAL", "VOLLEYBALL", "BASKETBALL", "BASEBALL", "WATER_POLO", "TENNIS");
 
         int totalPositions = AthleteFieldNormalizer.CANONICAL_SPORT_CODES.stream()
                 .mapToInt(code -> AthleteFieldNormalizer.getCanonicalPositionsForSport(code).size())
                 .sum();
 
-        assertThat(totalPositions).isEqualTo(42);
+        assertThat(totalPositions).isEqualTo(43);
         assertThat(AthleteFieldNormalizer.getCanonicalPositionsForSport("FOOTBALL")).hasSize(10);
         assertThat(AthleteFieldNormalizer.getCanonicalPositionsForSport("FUTSAL")).hasSize(6);
         assertThat(AthleteFieldNormalizer.getCanonicalPositionsForSport("VOLLEYBALL")).hasSize(5);
         assertThat(AthleteFieldNormalizer.getCanonicalPositionsForSport("BASKETBALL")).hasSize(5);
         assertThat(AthleteFieldNormalizer.getCanonicalPositionsForSport("BASEBALL")).hasSize(10);
         assertThat(AthleteFieldNormalizer.getCanonicalPositionsForSport("WATER_POLO")).hasSize(6);
+        assertThat(AthleteFieldNormalizer.getCanonicalPositionsForSport("TENNIS")).containsExactly("Tennis");
     }
 
     @Test
@@ -41,8 +44,10 @@ class AthleteFieldNormalizerMultiSportTest {
         assertThat(AthleteFieldNormalizer.normalizeSportCode("Baloncesto")).isEqualTo("BASKETBALL");
         assertThat(AthleteFieldNormalizer.normalizeSportCode("Béisbol")).isEqualTo("BASEBALL");
         assertThat(AthleteFieldNormalizer.normalizeSportCode("Polo Acuático")).isEqualTo("WATER_POLO");
+        assertThat(AthleteFieldNormalizer.normalizeSportCode("Tenis")).isEqualTo("TENNIS");
+        assertThat(AthleteFieldNormalizer.normalizeSportCode("TENNIS")).isEqualTo("TENNIS");
 
-        assertThatThrownBy(() -> AthleteFieldNormalizer.normalizeSportCode("TENNIS"))
+        assertThatThrownBy(() -> AthleteFieldNormalizer.normalizeSportCode("SWIMMING"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Deporte inválido");
     }
@@ -56,6 +61,37 @@ class AthleteFieldNormalizerMultiSportTest {
         assertThat(AthleteFieldNormalizer.getLateralityLabel("BASKETBALL")).isEqualTo("Perfil hábil");
         assertThat(AthleteFieldNormalizer.getLateralityLabel("BASEBALL")).isEqualTo("Perfil hábil");
         assertThat(AthleteFieldNormalizer.getLateralityLabel("WATER_POLO")).isEqualTo("Perfil hábil");
+        assertThat(AthleteFieldNormalizer.getLateralityLabel("TENNIS")).isEqualTo("Mano hábil");
+    }
+
+    @Test
+    @DisplayName("Para TENNIS autocompleta primaryPosition='Tennis', secondaryPosition=null y normaliza los 6 atributos opcionales")
+    void tennisPositionDefaultsAndSportAttributesNormalization() {
+        assertThat(AthleteFieldNormalizer.normalizePosition(null, "TENNIS", true)).isEqualTo("Tennis");
+        assertThat(AthleteFieldNormalizer.normalizePosition("", "TENNIS", false)).isNull();
+
+        Map<String, Object> normalized = AthleteFieldNormalizer.normalizeSportAttributes("TENNIS", Map.of(
+                "backhandType", "Dos manos",
+                "preferredSurface", "Arcilla",
+                "utrRanking", "8.45",
+                "federationRanking", "  ITF #412  ",
+                "playModality", "Individual",
+                "playStyle", "All-Court"
+        ));
+
+        assertThat(normalized)
+                .containsEntry("backhandType", "DOS_MANOS")
+                .containsEntry("preferredSurface", "ARCILLA")
+                .containsEntry("utrRanking", new BigDecimal("8.45"))
+                .containsEntry("federationRanking", "ITF #412")
+                .containsEntry("playModality", "SINGLES")
+                .containsEntry("playStyle", "ALL_COURT");
+
+        assertThat(AthleteFieldNormalizer.normalizeSportAttributes("FOOTBALL", normalized)).isEmpty();
+
+        assertThatThrownBy(() -> AthleteFieldNormalizer.normalizeSportAttributes("TENNIS", Map.of("utrRanking", "20.00")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Ranking UTR");
     }
 
     @Test

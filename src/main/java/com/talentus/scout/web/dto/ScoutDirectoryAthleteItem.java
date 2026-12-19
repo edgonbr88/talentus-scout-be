@@ -9,6 +9,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 
 @Getter
@@ -29,6 +30,7 @@ public class ScoutDirectoryAthleteItem {
     private String primaryPosition;
     private String secondaryPosition;
     private String preferredFoot;
+    private Map<String, Object> sportAttributes;
     private BigDecimal heightCm;
     private BigDecimal weightKg;
     private String nationality;

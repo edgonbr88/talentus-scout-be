@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 
 @Getter
@@ -28,6 +29,8 @@ public class UpdateAthleteRequest {
 
     @Size(max = 20)
     private String preferredFoot;
+
+    private Map<String, Object> sportAttributes;
 
     private UUID currentClubId;
 

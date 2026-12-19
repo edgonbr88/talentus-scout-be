@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -178,6 +179,51 @@ class AthleteCvPdfServiceTest {
                 .preferredFoot("Derecho")
                 .nationality("Venezolana")
                 .slug("sofia-vargas-vb")
+                .isPublic(true)
+                .build();
+
+        when(athleteRepository.findById(athleteId)).thenReturn(Optional.of(athlete));
+        when(athleteBadgeRepository.findByAthleteIdAndStatus(eq(athleteId), eq(BadgeStatus.APPROVED)))
+                .thenReturn(List.of());
+
+        byte[] pdfBytes = athleteCvPdfService.generateAthleteCvPdf(athleteId);
+        assertNotNull(pdfBytes);
+        assertTrue(pdfBytes.length > 1000);
+        String header = new String(pdfBytes, 0, Math.min(10, pdfBytes.length), StandardCharsets.ISO_8859_1);
+        assertTrue(header.startsWith("%PDF-"));
+    }
+
+    @Test
+    void generateAthleteCvPdf_ForTennisAthlete_GeneratesValidPdfWithTennisAttributes() {
+        UUID athleteId = UUID.randomUUID();
+        User tutor = User.builder()
+                .id(UUID.randomUUID())
+                .email("tutor.tennis@talentus.test")
+                .fullName("Carlos Herrera")
+                .role(UserRole.TUTOR)
+                .status(AccountStatus.ACTIVE)
+                .build();
+
+        Athlete athlete = Athlete.builder()
+                .id(athleteId)
+                .tutor(tutor)
+                .firstName("Camila")
+                .lastName("Herrera")
+                .birthDate(LocalDate.of(2010, 6, 15))
+                .gender("FEMALE")
+                .sportCode("TENNIS")
+                .primaryPosition("Tennis")
+                .preferredFoot("Derecho")
+                .nationality("Venezolana")
+                .sportAttributes(Map.of(
+                        "backhandType", "DOS_MANOS",
+                        "preferredSurface", "ARCILLA",
+                        "utrRanking", "8.40",
+                        "federationRanking", "ITF #412",
+                        "playModality", "SINGLES",
+                        "playStyle", "ALL_COURT"
+                ))
+                .slug("camila-herrera-tn")
                 .isPublic(true)
                 .build();
 

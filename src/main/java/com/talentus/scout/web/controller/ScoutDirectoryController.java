@@ -46,6 +46,8 @@ public class ScoutDirectoryController {
             @RequestParam(required = false) Integer birthYearTo,
             @RequestParam(required = false) String primaryPosition,
             @RequestParam(required = false) String preferredFoot,
+            @RequestParam(required = false) String backhandType,
+            @RequestParam(required = false) String preferredSurface,
             @RequestParam(required = false) UUID clubId,
             @RequestParam(required = false) Boolean hasEuropeanPassport,
             @RequestParam(required = false) Boolean hasVideo,
@@ -66,6 +68,8 @@ public class ScoutDirectoryController {
                 .birthYearTo(birthYearTo)
                 .primaryPosition(primaryPosition)
                 .preferredFoot(preferredFoot)
+                .backhandType(backhandType)
+                .preferredSurface(preferredSurface)
                 .clubId(clubId)
                 .hasEuropeanPassport(hasEuropeanPassport)
                 .hasVideo(hasVideo)

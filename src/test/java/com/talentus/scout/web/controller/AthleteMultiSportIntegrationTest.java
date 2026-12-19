@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.is;
@@ -208,5 +209,69 @@ class AthleteMultiSportIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidRequest)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Tutor crea atleta de TENNIS sin posición explícita con sportAttributes JSONB y el perfil público los expone")
+    void createAndUpdateTennisAthlete_withSportAttributes_success() throws Exception {
+        CreateAthleteRequest tennisRequest = CreateAthleteRequest.builder()
+                .firstName("Camila")
+                .lastName("Herrera")
+                .birthDate(LocalDate.of(2010, 6, 15))
+                .gender("FEMALE")
+                .sportCode("TENNIS")
+                .preferredFoot("DERECHO")
+                .nationality("Venezuela")
+                .sportAttributes(Map.of(
+                        "backhandType", "Dos manos",
+                        "preferredSurface", "Arcilla",
+                        "utrRanking", 8.40,
+                        "federationRanking", "ITF #412",
+                        "playModality", "Singles",
+                        "playStyle", "All-Court"
+                ))
+                .isPublic(true)
+                .build();
+
+        String createdJson = mockMvc.perform(post("/api/v1/athletes")
+                        .header("Authorization", "Bearer " + tutorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(tennisRequest)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sportCode", is("TENNIS")))
+                .andExpect(jsonPath("$.sportName", is("Tenis")))
+                .andExpect(jsonPath("$.lateralityLabel", is("Mano hábil")))
+                .andExpect(jsonPath("$.primaryPosition", is("Tennis")))
+                .andExpect(jsonPath("$.sportAttributes.backhandType", is("DOS_MANOS")))
+                .andExpect(jsonPath("$.sportAttributes.preferredSurface", is("ARCILLA")))
+                .andExpect(jsonPath("$.sportAttributes.utrRanking", is(8.4)))
+                .andReturn().getResponse().getContentAsString();
+
+        UUID athleteId = UUID.fromString(objectMapper.readTree(createdJson).get("id").asText());
+        String slug = objectMapper.readTree(createdJson).get("slug").asText();
+
+        Athlete entity = athleteRepository.findById(athleteId).orElseThrow();
+        entity.setLegalVerificationStatus(LegalVerificationStatus.APPROVED);
+        athleteRepository.saveAndFlush(entity);
+
+        mockMvc.perform(get("/api/v1/athletes/public/" + slug))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sportCode", is("TENNIS")))
+                .andExpect(jsonPath("$.lateralityLabel", is("Mano hábil")))
+                .andExpect(jsonPath("$.sportAttributes.federationRanking", is("ITF #412")));
+
+        // Cambiar deporte a FOOTBALL limpia sportAttributes
+        UpdateAthleteRequest switchToFootball = UpdateAthleteRequest.builder()
+                .sportCode("FOOTBALL")
+                .primaryPosition("Delantero Centro")
+                .build();
+
+        mockMvc.perform(put("/api/v1/athletes/" + athleteId)
+                        .header("Authorization", "Bearer " + tutorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(switchToFootball)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sportCode", is("FOOTBALL")))
+                .andExpect(jsonPath("$.sportAttributes", is(Map.of())));
     }
 }

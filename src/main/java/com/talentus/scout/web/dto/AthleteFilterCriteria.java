@@ -22,6 +22,8 @@ public class AthleteFilterCriteria {
     private Integer birthYearTo;
     private String primaryPosition;
     private String preferredFoot;
+    private String backhandType;
+    private String preferredSurface;
     private UUID clubId;
     private Boolean hasEuropeanPassport;
     private Boolean hasVideo;

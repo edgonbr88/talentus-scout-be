@@ -12,7 +12,9 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.Period;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Getter
@@ -36,6 +38,7 @@ public class AthleteResponse {
     private String primaryPosition;
     private String secondaryPosition;
     private String preferredFoot;
+    private Map<String, Object> sportAttributes;
     private String nationality;
     private String secondaryPassports;
     private ClubResponse currentClub;
@@ -88,6 +91,9 @@ public class AthleteResponse {
             this.primaryPosition = athlete.getPrimaryPosition();
             this.secondaryPosition = athlete.getSecondaryPosition();
             this.preferredFoot = athlete.getPreferredFoot();
+            this.sportAttributes = athlete.getSportAttributes() != null
+                    ? new LinkedHashMap<>(athlete.getSportAttributes())
+                    : Collections.emptyMap();
             this.nationality = athlete.getNationality();
             this.secondaryPassports = athlete.getSecondaryPassports();
             if (athlete.getCurrentClub() != null) {

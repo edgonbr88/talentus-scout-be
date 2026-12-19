@@ -68,13 +68,13 @@ class SportCatalogAndMultiSportClubsIntegrationTest {
     }
 
     @Test
-    @DisplayName("GET /api/v1/sports es público y devuelve los 6 deportes activos ordenados con sus 42 posiciones")
-    void getActiveSports_publicEndpoint_returnsSixSportsWithOrderedPositions() throws Exception {
+    @DisplayName("GET /api/v1/sports es público y devuelve los 7 deportes activos ordenados incluyendo TENNIS")
+    void getActiveSports_publicEndpoint_returnsSevenSportsWithOrderedPositions() throws Exception {
         mockMvc.perform(get("/api/v1/sports"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(6)))
+                .andExpect(jsonPath("$", hasSize(7)))
                 .andExpect(jsonPath("$[*].code", contains(
-                        "FOOTBALL", "FUTSAL", "VOLLEYBALL", "BASKETBALL", "BASEBALL", "WATER_POLO"
+                        "FOOTBALL", "FUTSAL", "VOLLEYBALL", "BASKETBALL", "BASEBALL", "WATER_POLO", "TENNIS"
                 )))
                 .andExpect(jsonPath("$[0].lateralityLabel", is("Pierna hábil")))
                 .andExpect(jsonPath("$[0].positions", hasSize(10)))
@@ -87,7 +87,9 @@ class SportCatalogAndMultiSportClubsIntegrationTest {
                 .andExpect(jsonPath("$[4].lateralityLabel", is("Perfil hábil")))
                 .andExpect(jsonPath("$[4].positions", hasSize(10)))
                 .andExpect(jsonPath("$[5].lateralityLabel", is("Perfil hábil")))
-                .andExpect(jsonPath("$[5].positions", hasSize(6)));
+                .andExpect(jsonPath("$[5].positions", hasSize(6)))
+                .andExpect(jsonPath("$[6].lateralityLabel", is("Mano hábil")))
+                .andExpect(jsonPath("$[6].positions", hasSize(1)));
     }
 
     @Test

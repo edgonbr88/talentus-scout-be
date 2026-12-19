@@ -8,6 +8,7 @@ import lombok.Setter;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Getter
@@ -30,6 +31,7 @@ public class PublicAthleteResponse {
     private String primaryPosition;
     private String secondaryPosition;
     private String preferredFoot;
+    private Map<String, Object> sportAttributes;
     private String nationality;
     private String secondaryPassports;
     private String profilePhotoUrl;

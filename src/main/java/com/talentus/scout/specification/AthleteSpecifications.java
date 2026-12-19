@@ -181,6 +181,22 @@ public final class AthleteSpecifications {
         return (root, query, cb) -> cb.upper(root.get("preferredFoot")).in(equivalents);
     }
 
+    public static Specification<Athlete> withSportAttribute(String attributeKey, String expectedValue) {
+        if (attributeKey == null || attributeKey.isBlank() || expectedValue == null || expectedValue.isBlank()) {
+            return null;
+        }
+        String normalizedExpected = expectedValue.trim().toUpperCase(Locale.ROOT);
+        return (root, query, cb) -> cb.equal(
+                cb.upper(cb.function(
+                        "jsonb_extract_path_text",
+                        String.class,
+                        root.get("sportAttributes"),
+                        cb.literal(attributeKey)
+                )),
+                normalizedExpected
+        );
+    }
+
     public static Specification<Athlete> withClubId(UUID clubId) {
         if (clubId == null) {
             return null;

@@ -27,6 +27,7 @@ import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -166,7 +167,10 @@ public class AthleteCvPdfService {
         Font posFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10f, COLOR_VOLT_EMERALD);
         String sportDisplay = AthleteFieldNormalizer.getSportDisplayName(athlete.getSportCode()).toUpperCase();
         String categoryText = birthYear > 0 ? "Categoría Sub-" + (LocalDate.now().getYear() - birthYear) + " (Año " + birthYear + ")" : "Categoría Formativa";
-        Paragraph posPara = new Paragraph(sportDisplay + " • " + athlete.getPrimaryPosition().toUpperCase() + " • " + categoryText + " • " + age + " AÑOS", posFont);
+        String heroLine = AthleteFieldNormalizer.isTennisSport(athlete.getSportCode())
+                ? sportDisplay + " • " + categoryText + " • " + age + " AÑOS"
+                : sportDisplay + " • " + athlete.getPrimaryPosition().toUpperCase() + " • " + categoryText + " • " + age + " AÑOS";
+        Paragraph posPara = new Paragraph(heroLine, posFont);
         posPara.setSpacingAfter(6f);
         identityCell.addElement(posPara);
 
@@ -228,11 +232,6 @@ public class AthleteCvPdfService {
 
         // Datos en pares Label / Value
         String lateralityLabel = AthleteFieldNormalizer.getLateralityLabel(athlete.getSportCode());
-        addMetricCell(table, "Posición Principal", athlete.getPrimaryPosition());
-        addMetricCell(table, "Posición Secundaria", athlete.getSecondaryPosition() != null ? athlete.getSecondaryPosition() : "Ninguna");
-        addMetricCell(table, lateralityLabel, athlete.getPreferredFoot() != null ? athlete.getPreferredFoot() : "No especificada");
-        addMetricCell(table, "Nacionalidad", athlete.getNationality() != null ? athlete.getNationality() : "Venezolana");
-
         String heightStr = athlete.getHeightCm() != null ? athlete.getHeightCm() + " cm" : "Pendiente de medición";
         String weightStr = athlete.getWeightKg() != null ? athlete.getWeightKg() + " kg" : "Pendiente de medición";
         String birthDateStr = athlete.getBirthDate() != null ? athlete.getBirthDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "N/D";
@@ -240,10 +239,58 @@ public class AthleteCvPdfService {
                 ? athlete.getSecondaryPassports()
                 : "Sin pasaporte comunitario";
 
-        addMetricCell(table, "Estatura Oficial", heightStr);
-        addMetricCell(table, "Peso Corporal", weightStr);
-        addMetricCell(table, "Fecha de Nacimiento", birthDateStr);
-        addMetricCell(table, "Pasaportes / Comunitario", secondaryPassports);
+        if (AthleteFieldNormalizer.isTennisSport(athlete.getSportCode())) {
+            List<String[]> tennisCells = new ArrayList<>();
+            tennisCells.add(new String[]{"Disciplina", AthleteFieldNormalizer.getSportDisplayName(athlete.getSportCode())});
+            tennisCells.add(new String[]{lateralityLabel, athlete.getPreferredFoot() != null ? athlete.getPreferredFoot() : "No especificada"});
+            tennisCells.add(new String[]{"Nacionalidad", athlete.getNationality() != null ? athlete.getNationality() : "Venezolana"});
+            tennisCells.add(new String[]{"Pasaportes / Comunitario", secondaryPassports});
+            tennisCells.add(new String[]{"Estatura Oficial", heightStr});
+            tennisCells.add(new String[]{"Peso Corporal", weightStr});
+            tennisCells.add(new String[]{"Fecha de Nacimiento", birthDateStr});
+
+            Map<String, Object> attrs = athlete.getSportAttributes();
+            if (attrs != null && !attrs.isEmpty()) {
+                if (attrs.get("backhandType") != null) {
+                    tennisCells.add(new String[]{"Tipo de revés", AthleteFieldNormalizer.formatTennisBackhandLabel(String.valueOf(attrs.get("backhandType")))});
+                }
+                if (attrs.get("preferredSurface") != null) {
+                    tennisCells.add(new String[]{"Superficie favorita", AthleteFieldNormalizer.formatTennisSurfaceLabel(String.valueOf(attrs.get("preferredSurface")))});
+                }
+                if (attrs.get("playModality") != null) {
+                    tennisCells.add(new String[]{"Modalidad principal", AthleteFieldNormalizer.formatTennisModalityLabel(String.valueOf(attrs.get("playModality")))});
+                }
+                if (attrs.get("playStyle") != null) {
+                    tennisCells.add(new String[]{"Estilo de juego", AthleteFieldNormalizer.formatTennisPlayStyleLabel(String.valueOf(attrs.get("playStyle")))});
+                }
+                if (attrs.get("utrRanking") != null) {
+                    tennisCells.add(new String[]{"Ranking UTR", String.valueOf(attrs.get("utrRanking"))});
+                }
+                if (attrs.get("federationRanking") != null) {
+                    tennisCells.add(new String[]{"Ranking ITF / COSAT", String.valueOf(attrs.get("federationRanking"))});
+                }
+            }
+
+            for (String[] pair : tennisCells) {
+                addMetricCell(table, pair[0], pair[1]);
+            }
+            int remainder = tennisCells.size() % 4;
+            if (remainder != 0) {
+                for (int i = 0; i < (4 - remainder); i++) {
+                    addMetricCell(table, "", "");
+                }
+            }
+        } else {
+            addMetricCell(table, "Posición Principal", athlete.getPrimaryPosition());
+            addMetricCell(table, "Posición Secundaria", athlete.getSecondaryPosition() != null ? athlete.getSecondaryPosition() : "Ninguna");
+            addMetricCell(table, lateralityLabel, athlete.getPreferredFoot() != null ? athlete.getPreferredFoot() : "No especificada");
+            addMetricCell(table, "Nacionalidad", athlete.getNationality() != null ? athlete.getNationality() : "Venezolana");
+
+            addMetricCell(table, "Estatura Oficial", heightStr);
+            addMetricCell(table, "Peso Corporal", weightStr);
+            addMetricCell(table, "Fecha de Nacimiento", birthDateStr);
+            addMetricCell(table, "Pasaportes / Comunitario", secondaryPassports);
+        }
 
         document.add(table);
     }

@@ -62,7 +62,8 @@ public class BulkImportParser {
             "PIE DOMINANTE",
             "PIERNA HABIL",
             "PIE HABIL",
-            "PERFIL HABIL"
+            "PERFIL HABIL",
+            "MANO HABIL"
     );
 
     private static final DateTimeFormatter ISO_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -298,6 +299,24 @@ public class BulkImportParser {
         String pieDominante = normalizeSafely(() -> AthleteFieldNormalizer.normalizePreferredFoot(rawLaterality), "DERECHO", rowErrors);
         String nacionalidad = normalizeSafely(() -> AthleteFieldNormalizer.normalizeNationality(clean(fieldExtractor.apply("nacionalidad"))), "Venezuela", rowErrors);
 
+        Map<String, Object> sportAttributes = null;
+        if (sportValid && AthleteFieldNormalizer.isTennisSport(resolvedSportCode)) {
+            Map<String, Object> rawTennisAttrs = new HashMap<>();
+            putIfPresent(rawTennisAttrs, "backhandType", clean(fieldExtractor.apply("tipo_reves")));
+            putIfPresent(rawTennisAttrs, "preferredSurface", clean(fieldExtractor.apply("superficie_favorita")));
+            putIfPresent(rawTennisAttrs, "utrRanking", clean(fieldExtractor.apply("ranking_utr")));
+            putIfPresent(rawTennisAttrs, "federationRanking", clean(fieldExtractor.apply("ranking_federativo")));
+            putIfPresent(rawTennisAttrs, "playModality", clean(fieldExtractor.apply("modalidad_juego")));
+            putIfPresent(rawTennisAttrs, "playStyle", clean(fieldExtractor.apply("estilo_juego")));
+            if (!rawTennisAttrs.isEmpty()) {
+                try {
+                    sportAttributes = AthleteFieldNormalizer.normalizeSportAttributes(resolvedSportCode, rawTennisAttrs);
+                } catch (IllegalArgumentException ex) {
+                    rowErrors.add("Fila " + rowNum + ": " + ex.getMessage());
+                }
+            }
+        }
+
         return BulkImportRowDto.builder()
                 .rowNumber(rowNum)
                 .primerNombre(clean(fieldExtractor.apply("primer_nombre")))
@@ -311,6 +330,7 @@ public class BulkImportParser {
                 .posicionPrincipal(posicionPrincipal)
                 .posicionSecundaria(posicionSecundaria)
                 .pieDominante(pieDominante)
+                .sportAttributes(sportAttributes)
                 .nacionalidad(nacionalidad)
                 .alturaCm(parseBigDecimal(clean(fieldExtractor.apply("altura_cm"))))
                 .pesoKg(parseBigDecimal(clean(fieldExtractor.apply("peso_kg"))))
@@ -335,6 +355,12 @@ public class BulkImportParser {
             String sportName = AthleteFieldNormalizer.getSportDisplayName(sportCode);
             rowErrors.add("Fila " + rowNum + ": la posición '" + rawPosition + "' no es válida para " + sportName);
             return null;
+        }
+    }
+
+    private void putIfPresent(Map<String, Object> target, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            target.put(key, value);
         }
     }
 

@@ -199,4 +199,24 @@ class BulkImportParserTest {
         assertEquals("WATER_POLO", rows.get(5).getSportCode());
         assertEquals("Boya (Centro Atacante)", rows.get(5).getPosicionPrincipal());
     }
+
+    @Test
+    void testTennisCsvWithEmptyPositionAndOptionalTennisAttributes() throws Exception {
+        String csvContent = "primer_nombre,segundo_nombre,primer_apellido,segundo_apellido,cedula_identidad_atleta,fecha_nacimiento,genero,deporte,posicion_principal,posicion_secundaria,pierna_o_perfil_habil,nacionalidad,altura_cm,peso_kg,nombre_completo_tutor,cedula_identidad_tutor,correo_tutor,telefono_tutor,tipo_reves,superficie_favorita,ranking_utr,ranking_federativo,modalidad_juego,estilo_juego\n" +
+                "Camila,,Herrera,,V-36111001,2010-05-10,Femenino,Tenis,,,Derecho,Venezuela,170,58,Carlos Herrera,V-12000117,camila.tutor@mail.com,+584121110007,Dos manos,Arcilla,8.40,ITF #412,Singles,All-Court\n";
+
+        List<BulkImportRowDto> rows = parser.parseCsv(new ByteArrayInputStream(csvContent.getBytes(StandardCharsets.UTF_8)));
+        assertEquals(1, rows.size());
+
+        BulkImportRowDto row = rows.get(0);
+        assertNull(row.getValidationError());
+        assertEquals("TENNIS", row.getSportCode());
+        assertEquals("Tennis", row.getPosicionPrincipal());
+        assertNull(row.getPosicionSecundaria());
+        assertNotNull(row.getSportAttributes());
+        assertEquals("DOS_MANOS", row.getSportAttributes().get("backhandType"));
+        assertEquals("ARCILLA", row.getSportAttributes().get("preferredSurface"));
+        assertEquals("SINGLES", row.getSportAttributes().get("playModality"));
+        assertEquals("ALL_COURT", row.getSportAttributes().get("playStyle"));
+    }
 }

@@ -43,6 +43,10 @@ import java.util.*;
 @Slf4j
 public class BulkImportService {
 
+    private static final String[] TENNIS_TEMPLATE_HEADERS = {
+            "tipo_reves", "superficie_favorita", "ranking_utr", "ranking_federativo", "modalidad_juego", "estilo_juego"
+    };
+
     private final BulkImportJobRepository jobRepository;
     private final UserRepository userRepository;
     private final ScoutProfileRepository scoutProfileRepository;
@@ -157,19 +161,28 @@ public class BulkImportService {
         String normalizedSportCode = (request.getSportCode() != null && !request.getSportCode().isBlank())
                 ? AthleteFieldNormalizer.normalizeSportCode(request.getSportCode())
                 : AthleteFieldNormalizer.DEFAULT_SPORT_CODE;
+        boolean isTennis = AthleteFieldNormalizer.isTennisSport(normalizedSportCode);
         String normalizedGender = (request.getGenero() != null && !request.getGenero().isBlank())
                 ? AthleteFieldNormalizer.normalizeGender(request.getGenero())
                 : "MALE";
         String normalizedPrimaryPosition = AthleteFieldNormalizer.normalizePosition(request.getPosicionPrincipal(), normalizedSportCode, true);
-        String normalizedSecondaryPosition = (request.getPosicionSecundaria() != null && !request.getPosicionSecundaria().isBlank())
-                ? AthleteFieldNormalizer.normalizePosition(request.getPosicionSecundaria(), normalizedSportCode, false)
-                : null;
+        if (normalizedPrimaryPosition == null) {
+            throw new IllegalArgumentException("La posición principal es obligatoria");
+        }
+        String normalizedSecondaryPosition = isTennis
+                ? null
+                : (request.getPosicionSecundaria() != null && !request.getPosicionSecundaria().isBlank())
+                        ? AthleteFieldNormalizer.normalizePosition(request.getPosicionSecundaria(), normalizedSportCode, false)
+                        : null;
         String normalizedFoot = (request.getPieDominante() != null && !request.getPieDominante().isBlank())
                 ? AthleteFieldNormalizer.normalizePreferredFoot(request.getPieDominante())
                 : "DERECHO";
         String normalizedNationality = (request.getNacionalidad() != null && !request.getNacionalidad().isBlank())
                 ? AthleteFieldNormalizer.normalizeNationality(request.getNacionalidad())
                 : "Venezuela";
+        Map<String, Object> normalizedSportAttributes = AthleteFieldNormalizer.normalizeSportAttributes(
+                normalizedSportCode, request.getSportAttributes()
+        );
 
         BulkImportRowDto row = BulkImportRowDto.builder()
                 .rowNumber(1)
@@ -184,6 +197,7 @@ public class BulkImportService {
                 .posicionPrincipal(normalizedPrimaryPosition)
                 .posicionSecundaria(normalizedSecondaryPosition)
                 .pieDominante(normalizedFoot)
+                .sportAttributes(normalizedSportAttributes)
                 .nacionalidad(normalizedNationality)
                 .alturaCm(request.getAlturaCm())
                 .pesoKg(request.getPesoKg())
@@ -294,17 +308,32 @@ public class BulkImportService {
         String primaryExample = positions.isEmpty() ? "Delantero Centro" : positions.get(0);
         String secondaryExample = positions.size() > 1 ? positions.get(1) : "";
 
+        boolean isTennis = AthleteFieldNormalizer.isTennisSport(sportCode);
+        String[] headers = isTennis
+                ? concatHeaders(BulkImportParser.EXPECTED_HEADERS, TENNIS_TEMPLATE_HEADERS)
+                : BulkImportParser.EXPECTED_HEADERS;
+
         try (ByteArrayOutputStream out = new ByteArrayOutputStream();
              OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
              CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder()
-                     .setHeader(BulkImportParser.EXPECTED_HEADERS).build())) {
+                     .setHeader(headers).build())) {
 
-            printer.printRecord(
-                    "Juan", "Carlos", "Pérez", "Gómez", "V-31234567", "2010-05-14",
-                    "Masculino", sportDisplay, primaryExample, secondaryExample, "Derecho",
-                    "Venezuela", "165.50", "58.00",
-                    "Carlos Pérez", "V-14234567", "tutor.perez@ejemplo.com", "+584121234567"
-            );
+            if (isTennis) {
+                printer.printRecord(
+                        "Camila", "Sofía", "Herrera", "Mendoza", "V-31234567", "2010-05-14",
+                        "Femenino", sportDisplay, primaryExample, "", "Derecho",
+                        "Venezuela", "170.50", "58.00",
+                        "Carlos Herrera", "V-14234567", "tutor.herrera@ejemplo.com", "+584121234567",
+                        "Dos manos", "Arcilla", "8.40", "ITF #412", "Singles", "All-Court"
+                );
+            } else {
+                printer.printRecord(
+                        "Juan", "Carlos", "Pérez", "Gómez", "V-31234567", "2010-05-14",
+                        "Masculino", sportDisplay, primaryExample, secondaryExample, "Derecho",
+                        "Venezuela", "165.50", "58.00",
+                        "Carlos Pérez", "V-14234567", "tutor.perez@ejemplo.com", "+584121234567"
+                );
+            }
             printer.flush();
             return out.toByteArray();
         } catch (Exception e) {
@@ -320,6 +349,10 @@ public class BulkImportService {
                 .toList();
         String primaryExample = sportPositions.isEmpty() ? "Delantero Centro" : sportPositions.get(0);
         String secondaryExample = sportPositions.size() > 1 ? sportPositions.get(1) : "";
+        boolean isTennis = AthleteFieldNormalizer.isTennisSport(sportCode);
+        String[] headers = isTennis
+                ? concatHeaders(BulkImportParser.EXPECTED_HEADERS, TENNIS_TEMPLATE_HEADERS)
+                : BulkImportParser.EXPECTED_HEADERS;
 
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Atletas y Tutores");
@@ -330,19 +363,27 @@ public class BulkImportService {
             headerStyle.setFont(font);
 
             Row headerRow = sheet.createRow(0);
-            for (int i = 0; i < BulkImportParser.EXPECTED_HEADERS.length; i++) {
+            for (int i = 0; i < headers.length; i++) {
                 Cell cell = headerRow.createCell(i);
-                cell.setCellValue(BulkImportParser.EXPECTED_HEADERS[i]);
+                cell.setCellValue(headers[i]);
                 cell.setCellStyle(headerStyle);
             }
 
             Row exampleRow = sheet.createRow(1);
-            String[] example = {
-                    "Juan", "Carlos", "Pérez", "Gómez", "V-31234567", "2010-05-14",
-                    "Masculino", sportDisplay, primaryExample, secondaryExample, "Derecho",
-                    "Venezuela", "165.50", "58.00",
-                    "Carlos Pérez", "V-14234567", "tutor.perez@ejemplo.com", "+584121234567"
-            };
+            String[] example = isTennis
+                    ? new String[]{
+                            "Camila", "Sofía", "Herrera", "Mendoza", "V-31234567", "2010-05-14",
+                            "Femenino", sportDisplay, primaryExample, "", "Derecho",
+                            "Venezuela", "170.50", "58.00",
+                            "Carlos Herrera", "V-14234567", "tutor.herrera@ejemplo.com", "+584121234567",
+                            "Dos manos", "Arcilla", "8.40", "ITF #412", "Singles", "All-Court"
+                    }
+                    : new String[]{
+                            "Juan", "Carlos", "Pérez", "Gómez", "V-31234567", "2010-05-14",
+                            "Masculino", sportDisplay, primaryExample, secondaryExample, "Derecho",
+                            "Venezuela", "165.50", "58.00",
+                            "Carlos Pérez", "V-14234567", "tutor.perez@ejemplo.com", "+584121234567"
+                    };
             for (int i = 0; i < example.length; i++) {
                 exampleRow.createCell(i).setCellValue(example[i]);
             }
@@ -356,14 +397,26 @@ public class BulkImportService {
                     "Deporte", "Selecciona una disciplina deportiva oficial");
             addDropdownValidation(sheet, 8, sportPositions,
                     "Posición Principal (" + sportDisplay + ")", "Selecciona una posición oficial de " + sportDisplay);
-            addDropdownValidation(sheet, 9, sportPositions,
-                    "Posición Secundaria (" + sportDisplay + ")", "Selecciona una posición opcional de " + sportDisplay + " o deja en blanco");
+            if (!isTennis) {
+                addDropdownValidation(sheet, 9, sportPositions,
+                        "Posición Secundaria (" + sportDisplay + ")", "Selecciona una posición opcional de " + sportDisplay + " o deja en blanco");
+            }
             addDropdownValidation(sheet, 10, AthleteFieldNormalizer.CANONICAL_FEET_DISPLAY,
-                    "Pierna / Perfil Hábil", "Selecciona Derecho, Izquierdo o Ambidiestro");
+                    "Pierna / Perfil / Mano Hábil", "Selecciona Derecho, Izquierdo o Ambidiestro");
             addDropdownValidation(sheet, 11, AthleteFieldNormalizer.AUTHORIZED_COUNTRIES,
                     "Nacionalidad", "Selecciona un país de la lista o escribe el país");
+            if (isTennis) {
+                addDropdownValidation(sheet, 18, List.of("Una mano", "Dos manos"),
+                        "Tipo de Revés (Opcional)", "Selecciona Una mano o Dos manos");
+                addDropdownValidation(sheet, 19, List.of("Arcilla", "Cancha dura", "Césped", "Indistinta"),
+                        "Superficie Favorita (Opcional)", "Selecciona Arcilla, Cancha dura, Césped o Indistinta");
+                addDropdownValidation(sheet, 22, List.of("Singles", "Dobles", "Ambas"),
+                        "Modalidad Principal (Opcional)", "Selecciona Singles, Dobles o Ambas");
+                addDropdownValidation(sheet, 23, List.of("Fondo", "All-Court", "Saque y Volea"),
+                        "Estilo de Juego (Opcional)", "Selecciona Fondo, All-Court o Saque y Volea");
+            }
 
-            for (int i = 0; i < BulkImportParser.EXPECTED_HEADERS.length; i++) {
+            for (int i = 0; i < headers.length; i++) {
                 sheet.autoSizeColumn(i);
             }
 
@@ -418,6 +471,12 @@ public class BulkImportService {
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .build();
+    }
+
+    private String[] concatHeaders(String[] base, String[] extra) {
+        String[] result = Arrays.copyOf(base, base.length + extra.length);
+        System.arraycopy(extra, 0, result, base.length, extra.length);
+        return result;
     }
 
     private List<BulkImportRowErrorDto> parseWarnings(String json) {

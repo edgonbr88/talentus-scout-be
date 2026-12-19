@@ -13,6 +13,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 
 @Getter
@@ -40,12 +41,13 @@ public class CreateAthleteRequest {
     @Size(max = 30)
     private String sportCode;
 
-    @NotBlank(message = "La posición principal es obligatoria")
     @Size(max = 50)
     private String primaryPosition;
 
     @Size(max = 50)
     private String secondaryPosition;
+
+    private Map<String, Object> sportAttributes;
 
     @NotBlank(message = "El pie hábil es obligatorio")
     @Size(max = 20)
